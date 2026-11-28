@@ -1,3 +1,15 @@
+async function frameSendAudit(s,prompt,references,manifest){
+ const capture=project.promptPipeline?.records?.[s.id+':image:']?.sourceCapture;
+ if(!capture?.asset||capture.stamp!==SFFrameCapture.stamp(s)||!assets.has(capture.asset)||manifest[0]?.code!=='R1'||manifest[0]?.role!=='source')throw Error('R1 không phải frame gốc hiện tại; chưa gửi Gemini.');
+ const images=[];
+ for(let i=0;i<references.length;i++){
+  const r=references[i],bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:r.mime_type}),bitmap=await createImageBitmap(blob),width=bitmap.width,height=bitmap.height;bitmap.close();
+  const sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  if(i===0&&sha256!==capture.sha256)throw Error('Ảnh R1 không khớp frame gốc đã trích; chưa gửi Gemini.');
+  images.push({...manifest[i],index:i+1,mime:r.mime_type,bytes:bytes.length,width,height,sha256});
+ }
+ return {version:1,templateVersion:SFUniversalFrame.version,prompt,images,source:{videoAsset:project.source?.asset,asset:capture.asset,stamp:capture.stamp,sha256:capture.sha256,sceneId:s.id,time:(s.start+s.end)/2},at:Date.now()};
+}
 /* Frame Studio: one image owner. Prompt recipe/reference packing are deliberately unchanged. */
 function studioJob(s){return (project.cloudJobs||[]).filter(j=>j.frameStudioVersion===164&&j.sceneId===s.id&&j.kind==='image'&&j.state!=='abandoned').at(-1);}
 function detachStudioJobForEdit(s){
@@ -48,7 +60,8 @@ async function processFrameImage(s,chat,{regenerate=false,receiveOnly=false,read
  const referenceManifest=SFUniversalFrame.assigned(s);
  if(referenceManifest.length!==references.length)throw Error('Số ảnh gửi không khớp REFERENCE_BINDINGS; chưa gửi Gemini.');
  if([170,174].includes(s.framePromptVersion))SFUniversalFrame.validateForSend(s,prompt);
- job={id:'gchat-'+uid(),provider:'gemini-chat',kind:'image',frameStudioVersion:164,sceneId:s.id,part:'',signature,prompt,referenceManifest,requestedOutput:output,state:'prepared',at:Date.now()};
+ const sendAudit=await frameSendAudit(s,prompt,references,referenceManifest);ensure(s);if(signature!==await directSignature(s,'','image'))throw Error('Cảnh đã đổi khi kiểm tra ảnh; chưa gửi Gemini.');
+ job={sendAudit,id:'gchat-'+uid(),provider:'gemini-chat',kind:'image',frameStudioVersion:164,sceneId:s.id,part:'',signature,prompt,referenceManifest,requestedOutput:output,state:'prepared',at:Date.now()};
  project.cloudJobs??=[];project.cloudJobs.push(job);await SFProviderReceipts.persistIntent(job,storeProject,parent.SceneForgeStorage);ensure(s);
  currentActivity={sceneId:s.id,stage:'image',startedAt:Date.now()};state().run.phase='Đang tạo ảnh · cảnh '+(s.index+1);render();
  try{const record=await pipelineRequest('gemini-chat/jobs',{request_id:job.id,kind:'image',role:'image',image_engine:'studio-v1',ratio:output.ratio,prompt,references,room_id:project.id,scene_id:s.id,confirm_send:true,selection_token:status.selection.token});jobReadRecord(job,record);await storeProject();}
