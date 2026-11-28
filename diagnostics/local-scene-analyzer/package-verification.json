@@ -1,0 +1,22 @@
+{
+  "previous_version": "2026.11.29.46198",
+  "version": "2026.11.29.46199",
+  "previous_bytes": 52124160,
+  "bytes": 52152320,
+  "delta_bytes": 28160,
+  "changed_previous_payload_files": [
+    "files/app/dist/web-demo/workflow.html"
+  ],
+  "added_files": [
+    "files/app/local_engine/cpu_analysis.py",
+    "files/app/local_engine/cpu_checkpoint.py",
+    "files/app/local_engine/cpu_worker.py",
+    "files/app/local_engine/local_scene_analyzer.py",
+    "files/app/local_engine/motion.py",
+    "files/app/local_engine/region_tracking.py"
+  ],
+  "all_manifest_hashes_verified": true,
+  "v61_template_exact": true,
+  "native_transport_bytes_unchanged": true,
+  "windows_executed": false
+}

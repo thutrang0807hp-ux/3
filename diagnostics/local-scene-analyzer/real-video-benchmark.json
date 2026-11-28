@@ -1,0 +1,343 @@
+{
+  "version": 1,
+  "opencv": "4.11.0",
+  "threads": 2,
+  "machine": "cloud Linux CPU, not user Windows/NVIDIA hardware",
+  "real_recordings": [
+    {
+      "name": "walking",
+      "url": "https://raw.githubusercontent.com/opencv/opencv/4.x/samples/data/vtest.avi",
+      "source_sha256": "45cddc9490be69345cbdab64ca583be65987e864ca408038e648db99e10516cf",
+      "interval": [
+        0,
+        8.0
+      ],
+      "fps": 10.0,
+      "manual_observation": "stationary background; multiple people walking",
+      "before": {
+        "stats": {
+          "wall_seconds": 0.2644,
+          "cpu_seconds": 0.4224,
+          "process_peak_rss_mib": 135.63,
+          "average_cpu_percent_of_one_core": 159.8,
+          "gpu_utilization": null,
+          "gpu_note": "CPU code; OpenCL disabled. No NVIDIA device telemetry on this cloud machine."
+        },
+        "camera": {
+          "kind": "static",
+          "labels": [
+            "m\u00e1y \u0111\u1ee9ng y\u00ean"
+          ],
+          "reliable": true,
+          "translation_per_second": [
+            -8e-05,
+            -9e-05
+          ],
+          "scale_per_second": -8e-05,
+          "rotation_degrees_per_second": -0.0043,
+          "jitter": 0.00038,
+          "cumulative_translation": [
+            -0.00102,
+            -0.00087
+          ],
+          "cumulative_zoom": 0.9989,
+          "valid_pairs": 47,
+          "thresholds": {
+            "translation_per_second": 0.025,
+            "fast_translation_per_second": 0.2,
+            "zoom_log_per_second": 0.035,
+            "rotation_degrees_per_second": 2.0,
+            "jitter": 0.13,
+            "calibrated": false
+          },
+          "note": "LK + RANSAC theo n\u1ec1n ph\u00e2n b\u1ed1 nhi\u1ec1u v\u00f9ng; ng\u01b0\u1ee1ng t\u1ea1m c\u1ea7n hi\u1ec7u ch\u1ec9nh D9. \u00cdt \u0111i\u1ec3m ho\u1eb7c ch\u1ee7 th\u1ec3 che n\u1ec1n: kh\u00f4ng \u0111o ch\u1eafc."
+        },
+        "timeline_phases": 0,
+        "tracked_regions": 0
+      },
+      "after": {
+        "stats": {
+          "wall_seconds": 1.1878,
+          "cpu_seconds": 1.9526,
+          "process_peak_rss_mib": 148.02,
+          "average_cpu_percent_of_one_core": 164.4,
+          "gpu_utilization": null,
+          "gpu_note": "CPU code; OpenCL disabled. No NVIDIA device telemetry on this cloud machine."
+        },
+        "camera": {
+          "kind": "static",
+          "labels": [
+            "apparent 2D static"
+          ],
+          "reliable": true,
+          "translation_per_second": [
+            -5e-05,
+            -4e-05
+          ],
+          "scale_per_second": -3e-05,
+          "rotation_degrees_per_second": -0.0031,
+          "jitter": 0.0002,
+          "valid_pairs": 46,
+          "note": "Spatial LK/RANSAC; physical camera movement and optical zoom cannot be distinguished from 2D flow."
+        },
+        "timeline_phases": 42,
+        "tracked_regions": 7,
+        "sample_count": 47
+      },
+      "quality_scope": "coarse manually inspected scene category, timestamp/unknown invariants; no ground-truth joint/action recognition score"
+    },
+    {
+      "name": "david",
+      "url": "https://raw.githubusercontent.com/opencv/opencv_extra/4.x/testdata/cv/tracking/david/data/david.webm",
+      "source_sha256": "4bbe69b7d097379af4d7ad128f02692820dc57a6d8275ea2b9e7eef4399a3e61",
+      "interval": [
+        0,
+        8.0
+      ],
+      "fps": 25.0,
+      "manual_observation": "person and camera/image-field motion, low light",
+      "before": {
+        "stats": {
+          "wall_seconds": 0.2791,
+          "cpu_seconds": 0.3771,
+          "process_peak_rss_mib": 135.12,
+          "average_cpu_percent_of_one_core": 135.1,
+          "gpu_utilization": null,
+          "gpu_note": "CPU code; OpenCL disabled. No NVIDIA device telemetry on this cloud machine."
+        },
+        "camera": {
+          "kind": "uncertain",
+          "labels": [
+            "kh\u00f4ng \u0111o ch\u1eafc"
+          ],
+          "reliable": false,
+          "translation_per_second": [
+            0.07197,
+            0.08758
+          ],
+          "scale_per_second": -0.13383,
+          "rotation_degrees_per_second": 1.0392,
+          "jitter": 0.03819,
+          "cumulative_translation": [
+            0.02399,
+            0.02919
+          ],
+          "cumulative_zoom": 0.95637,
+          "valid_pairs": 2,
+          "thresholds": {
+            "translation_per_second": 0.025,
+            "fast_translation_per_second": 0.2,
+            "zoom_log_per_second": 0.035,
+            "rotation_degrees_per_second": 2.0,
+            "jitter": 0.13,
+            "calibrated": false
+          },
+          "note": "LK + RANSAC theo n\u1ec1n ph\u00e2n b\u1ed1 nhi\u1ec1u v\u00f9ng; ng\u01b0\u1ee1ng t\u1ea1m c\u1ea7n hi\u1ec7u ch\u1ec9nh D9. \u00cdt \u0111i\u1ec3m ho\u1eb7c ch\u1ee7 th\u1ec3 che n\u1ec1n: kh\u00f4ng \u0111o ch\u1eafc."
+        },
+        "timeline_phases": 0,
+        "tracked_regions": 0
+      },
+      "after": {
+        "stats": {
+          "wall_seconds": 1.308,
+          "cpu_seconds": 1.9079,
+          "process_peak_rss_mib": 140.75,
+          "average_cpu_percent_of_one_core": 145.9,
+          "gpu_utilization": null,
+          "gpu_note": "CPU code; OpenCL disabled. No NVIDIA device telemetry on this cloud machine."
+        },
+        "camera": {
+          "kind": "uncertain",
+          "labels": [
+            "kh\u00f4ng \u0111o ch\u1eafc"
+          ],
+          "reliable": false,
+          "translation_per_second": [
+            0.06463,
+            -0.04487
+          ],
+          "scale_per_second": -0.11486,
+          "rotation_degrees_per_second": -1.9025,
+          "jitter": 0.13708,
+          "valid_pairs": 16,
+          "note": "Spatial LK/RANSAC; physical camera movement and optical zoom cannot be distinguished from 2D flow."
+        },
+        "timeline_phases": 90,
+        "tracked_regions": 25,
+        "sample_count": 97
+      },
+      "quality_scope": "coarse manually inspected scene category, timestamp/unknown invariants; no ground-truth joint/action recognition score"
+    },
+    {
+      "name": "dudek",
+      "url": "https://raw.githubusercontent.com/opencv/opencv_extra/4.x/testdata/cv/tracking/dudek/data/dudek.webm",
+      "source_sha256": "679c95a22c71e259971ccaaabf805fdba55c70e224b28eafa7536b7989c722e1",
+      "interval": [
+        0,
+        8.0
+      ],
+      "fps": 25.0,
+      "manual_observation": "upper body/head motion; cluttered indoor scene",
+      "before": {
+        "stats": {
+          "wall_seconds": 0.2271,
+          "cpu_seconds": 0.3554,
+          "process_peak_rss_mib": 192.97,
+          "average_cpu_percent_of_one_core": 156.5,
+          "gpu_utilization": null,
+          "gpu_note": "CPU code; OpenCL disabled. No NVIDIA device telemetry on this cloud machine."
+        },
+        "camera": {
+          "kind": "static",
+          "labels": [
+            "m\u00e1y \u0111\u1ee9ng y\u00ean"
+          ],
+          "reliable": true,
+          "translation_per_second": [
+            0.00795,
+            -0.00535
+          ],
+          "scale_per_second": 0.00164,
+          "rotation_degrees_per_second": 0.3845,
+          "jitter": 0.05513,
+          "cumulative_translation": [
+            0.0682,
+            0.01658
+          ],
+          "cumulative_zoom": 1.01679,
+          "valid_pairs": 26,
+          "thresholds": {
+            "translation_per_second": 0.025,
+            "fast_translation_per_second": 0.2,
+            "zoom_log_per_second": 0.035,
+            "rotation_degrees_per_second": 2.0,
+            "jitter": 0.13,
+            "calibrated": false
+          },
+          "note": "LK + RANSAC theo n\u1ec1n ph\u00e2n b\u1ed1 nhi\u1ec1u v\u00f9ng; ng\u01b0\u1ee1ng t\u1ea1m c\u1ea7n hi\u1ec7u ch\u1ec9nh D9. \u00cdt \u0111i\u1ec3m ho\u1eb7c ch\u1ee7 th\u1ec3 che n\u1ec1n: kh\u00f4ng \u0111o ch\u1eafc."
+        },
+        "timeline_phases": 0,
+        "tracked_regions": 0
+      },
+      "after": {
+        "stats": {
+          "wall_seconds": 1.2051,
+          "cpu_seconds": 1.8794,
+          "process_peak_rss_mib": 202.51,
+          "average_cpu_percent_of_one_core": 156.0,
+          "gpu_utilization": null,
+          "gpu_note": "CPU code; OpenCL disabled. No NVIDIA device telemetry on this cloud machine."
+        },
+        "camera": {
+          "kind": "static",
+          "labels": [
+            "apparent 2D static"
+          ],
+          "reliable": true,
+          "translation_per_second": [
+            0.01916,
+            -0.00368
+          ],
+          "scale_per_second": 0.00302,
+          "rotation_degrees_per_second": 0.3143,
+          "jitter": 0.06547,
+          "valid_pairs": 49,
+          "note": "Spatial LK/RANSAC; physical camera movement and optical zoom cannot be distinguished from 2D flow."
+        },
+        "timeline_phases": 53,
+        "tracked_regions": 22,
+        "sample_count": 67
+      },
+      "quality_scope": "coarse manually inspected scene category, timestamp/unknown invariants; no ground-truth joint/action recognition score"
+    },
+    {
+      "name": "faceocc2",
+      "url": "https://raw.githubusercontent.com/opencv/opencv_extra/4.x/testdata/cv/tracking/faceocc2/data/faceocc2.webm",
+      "source_sha256": "5ffedeca4fb3acfd65e6f6aa71f016f748628727be1e24914fde2198b42089c5",
+      "interval": [
+        0,
+        8.0
+      ],
+      "fps": 25.0,
+      "manual_observation": "head/hand and held object; partial occlusion",
+      "before": {
+        "stats": {
+          "wall_seconds": 0.1909,
+          "cpu_seconds": 0.2986,
+          "process_peak_rss_mib": 139.91,
+          "average_cpu_percent_of_one_core": 156.4,
+          "gpu_utilization": null,
+          "gpu_note": "CPU code; OpenCL disabled. No NVIDIA device telemetry on this cloud machine."
+        },
+        "camera": {
+          "kind": "static",
+          "labels": [
+            "m\u00e1y \u0111\u1ee9ng y\u00ean"
+          ],
+          "reliable": true,
+          "translation_per_second": [
+            -0.00143,
+            -0.00021
+          ],
+          "scale_per_second": -0.00067,
+          "rotation_degrees_per_second": 0.1017,
+          "jitter": 0.0036,
+          "cumulative_translation": [
+            -0.00733,
+            -0.00015
+          ],
+          "cumulative_zoom": 0.99652,
+          "valid_pairs": 36,
+          "thresholds": {
+            "translation_per_second": 0.025,
+            "fast_translation_per_second": 0.2,
+            "zoom_log_per_second": 0.035,
+            "rotation_degrees_per_second": 2.0,
+            "jitter": 0.13,
+            "calibrated": false
+          },
+          "note": "LK + RANSAC theo n\u1ec1n ph\u00e2n b\u1ed1 nhi\u1ec1u v\u00f9ng; ng\u01b0\u1ee1ng t\u1ea1m c\u1ea7n hi\u1ec7u ch\u1ec9nh D9. \u00cdt \u0111i\u1ec3m ho\u1eb7c ch\u1ee7 th\u1ec3 che n\u1ec1n: kh\u00f4ng \u0111o ch\u1eafc."
+        },
+        "timeline_phases": 0,
+        "tracked_regions": 0
+      },
+      "after": {
+        "stats": {
+          "wall_seconds": 1.0711,
+          "cpu_seconds": 1.7157,
+          "process_peak_rss_mib": 145.61,
+          "average_cpu_percent_of_one_core": 160.2,
+          "gpu_utilization": null,
+          "gpu_note": "CPU code; OpenCL disabled. No NVIDIA device telemetry on this cloud machine."
+        },
+        "camera": {
+          "kind": "static",
+          "labels": [
+            "apparent 2D static"
+          ],
+          "reliable": true,
+          "translation_per_second": [
+            -0.00111,
+            -0.0006
+          ],
+          "scale_per_second": 0.00144,
+          "rotation_degrees_per_second": 0.0292,
+          "jitter": 0.00792,
+          "valid_pairs": 71,
+          "note": "Spatial LK/RANSAC; physical camera movement and optical zoom cannot be distinguished from 2D flow."
+        },
+        "timeline_phases": 62,
+        "tracked_regions": 25,
+        "sample_count": 75
+      },
+      "quality_scope": "coarse manually inspected scene category, timestamp/unknown invariants; no ground-truth joint/action recognition score"
+    }
+  ],
+  "not_certified": [
+    "product-only rotation",
+    "opening/closing a cap",
+    "exact pose and hand joints",
+    "all nine requested real-video categories",
+    "Windows hardware CPU/RAM/GPU performance"
+  ]
+}

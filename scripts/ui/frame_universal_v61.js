@@ -18,6 +18,7 @@
   const cfg=SFFrameSettings.input(s),rows=['R1 pixels are the sole authority for camera, crop, visible body regions, grip and exact action phase. Automatic scene descriptions are supporting context only and cannot request a new composition, pose or viewpoint.'];
   // AI-written scene directions cannot override the actual source frame; only explicit user edits below may request a change.
   {
+   const measured=window.SFLocalScene?.enabled()?SFLocalScene.frameContext(s):'';if(measured)rows.push(measured);
    if(cfg.request)rows.push('Shared requested changes: '+one(cfg.request));
    if(s.extraRequest)rows.push('User requested changes: '+one(s.extraRequest));
    if(s.promptRevision?.image)rows.push('Scene-specific changes: '+one(s.promptRevision.image));

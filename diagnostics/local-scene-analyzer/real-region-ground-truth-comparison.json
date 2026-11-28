@@ -1,0 +1,27 @@
+{
+  "scope": "unmodified OpenCV tracking videos and public gt.txt annotations; first 8 seconds",
+  "scores": [
+    {
+      "source": "david",
+      "scored_samples": 96,
+      "fraction_with_any_region_center_in_annotated_target": 0.677,
+      "mean_best_region_box_iou_with_annotated_target": 0.312,
+      "limitation": "candidate ROIs/feature regions are not semantic segmentation; partial occlusion and drift remain explicit; no confirmed target identity"
+    },
+    {
+      "source": "dudek",
+      "scored_samples": 66,
+      "fraction_with_any_region_center_in_annotated_target": 0.985,
+      "mean_best_region_box_iou_with_annotated_target": 0.566,
+      "limitation": "candidate ROIs/feature regions are not semantic segmentation; partial occlusion and drift remain explicit; no confirmed target identity"
+    },
+    {
+      "source": "faceocc2",
+      "scored_samples": 74,
+      "fraction_with_any_region_center_in_annotated_target": 0.851,
+      "mean_best_region_box_iou_with_annotated_target": 0.456,
+      "limitation": "candidate ROIs/feature regions are not semantic segmentation; partial occlusion and drift remain explicit; no confirmed target identity"
+    }
+  ],
+  "certified_semantic_or_full_object_tracking": false
+}

@@ -1,0 +1,15 @@
+{
+  "mediapipe": "0.10.32",
+  "opencv": "5.1.0",
+  "numpy": "2.5.5",
+  "hand_class_available": true,
+  "pose_class_available": true,
+  "import_seconds": 1.59,
+  "peak_rss_mib": 105.47,
+  "isolated_probe_only": true,
+  "integrated_into_app": false,
+  "conflict": "probe pulls a second cv2 distribution; production OpenCV 4.x must not be overwritten",
+  "landmark_quality_tested": false,
+  "reason": "Official Hand/Pose model HEAD requests blocked by network proxy (403); no landmark quality/performance comparison possible. No improvement proven, so no app integration.",
+  "disk_mib": 522
+}
