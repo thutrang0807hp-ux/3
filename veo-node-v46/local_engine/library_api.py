@@ -29,7 +29,15 @@ def install_library(app,data,busy=lambda:False):
    return Path(name)
   except BaseException:Path(name).unlink(missing_ok=True);raise
  @app.get('/local-api/library/status')
- async def status():return await call(library.status)
+ async def status(startup:bool=False):
+  # Opening the app needs metadata only. Full status intentionally scans media
+  # on disk and backup directories; keep that work in the library settings UI.
+  if not startup:return await call(library.status)
+  def startup_status():
+   with library.lock,library.db()as db:
+    revision=int(db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[0])
+   return {'root':str(library.root),'revision':revision,'backups':[],'startup_metadata_only':True}
+  return await call(startup_status)
  @app.get('/local-api/library/snapshot')
  async def snapshot(verify:bool=False):
   snap=await call(library.snapshot)

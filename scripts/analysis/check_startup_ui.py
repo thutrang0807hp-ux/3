@@ -9,11 +9,11 @@ async def main():
    page=await b.new_page(viewport={'width':1280,'height':800});gate=asyncio.Event();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    async def route(r):
     if r.request.resource_type=='document':await r.fulfill(body=Path(source).read_text(),content_type='text/html');return
-    if r.request.url.endswith('/library/status'):await gate.wait()
+    if '/library/status' in r.request.url:await gate.wait()
     await r.fulfill(json={})
    await page.route('**/*',route);await page.goto('http://127.0.0.1:43892/',wait_until='domcontentloaded')
    await page.wait_for_selector('#appBootStatus .bootCard');assert await page.locator('#bootHeading').inner_text()=='Mở không gian sáng tạo'
-   assert await page.locator('#bootDetail').inner_text()=='Đang kết nối kho dữ liệu trên máy…'
+   assert await page.locator('#bootDetail').inner_text()=='Đang đọc trạng thái kho dữ liệu…'
    if source.endswith('index.html'):await page.screenshot(path='/tmp/sceneforge-startup100.png')
    # The existing startup guard queues the latest intent without executing it early.
    await page.locator('.rail .logo').click();assert not await page.evaluate('appBootReady')

@@ -18,7 +18,7 @@ async def main():
    path=r.request.url.split('/local-api/library/')[-1]
    if '/local-api/library/'not in r.request.url:
     await r.fulfill(status=200,body=fixture,content_type='text/html');return
-   if path=='status':data={'revision':remote['revision'],'root':'/test/library','backups':[]}
+   if path.split('?')[0]=='status':data={'revision':remote['revision'],'root':'/test/library','backups':[]}
    elif path=='snapshot'and r.request.method=='POST':
     body=r.request.post_data_json;posts.append(copy.deepcopy(body));assert body['revision']==remote['revision'],'unsafe revision write'
     remote={**remote,'revision':remote['revision']+1,'records':body['records'],'mutations':[{'id':body['mutation_id'],'kind':'checkpoint','result_revision':remote['revision']+1}]}

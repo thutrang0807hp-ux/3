@@ -36,9 +36,11 @@
   }catch(e){if(sent)SceneForgeStorage.pause();throw e;}finally{storageMutationBusy=false;}
  };
  const measure=settingsMeasure;settingsMeasure=async function(...a){if(SceneForgeStorage.state.active&&!storageMutationBusy)await SceneForgeStorage.flush();return measure(...a);};
+ if(typeof storageManagerList==='function'&&typeof storageManagerBindList==='function'&&typeof storageManagerRows==='function'){
  const list=storageManagerList;storageManagerList=function(...a){const template=document.createElement('template');template.innerHTML=list(...a).replace(/0 file · 0 ảnh · 0 video/g,'Không còn media · vẫn còn dữ liệu dự án');for(const row of storageManagerRows()){if(row.usage?.files!==0)continue;const original=[...template.content.querySelectorAll('[data-sm-room]')].find(b=>b.dataset.smRoom===row.room.id);if(original){const button=document.createElement('button');button.dataset.smRemoveEmpty=row.room.id;button.className='smDanger';button.textContent='Xóa dự án…';button.disabled=original.disabled;original.after(button);}}return '<p class="settingsMuted">Xóa tệp ngoài app không xóa bản sao đã nhập. Dự án không còn media vẫn có thể còn kịch bản/cài đặt; chọn Xóa dự án nếu không cần giữ.</p>'+template.innerHTML;};
  const bind=storageManagerBindList;storageManagerBindList=function(...a){bind(...a);$$('[data-sm-remove-empty]').forEach(b=>b.onclick=()=>storageCleanupDialog(b.dataset.smRemoveEmpty,'delete'));};
  const rows=storageManagerRows;storageManagerRows=function(){const measured=settingsStorageData,canonical=Number.isInteger(measured?.revision)&&measured.revision===SceneForgeStorage.state.revision?new Set(measured.room_usage.map(x=>x.id)):null;return rows().filter(({room})=>!room.deleted&&(!canonical||canonical.has(room.id)));};
+ }
  $('#shellDialog').addEventListener('cancel',e=>{if(context&&locked())e.preventDefault();});
  $('#shellDialog').addEventListener('close',()=>{setTimeout(async()=>{if(!context||$('#shellDialog').open||leaving||locked())return;leaving=true;try{await restoreRoom();if(!currentRoom&&currentView!=='overview')await showView('overview');}catch(e){fail(e);}finally{context=null;leaving=false;}},0);});
 })();
