@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-29",
+  "models": [
+    {
+      "role": "hand",
+      "official_url": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+      "bytes": 7819105,
+      "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+    },
+    {
+      "role": "pose_lite",
+      "official_url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      "bytes": 5777746,
+      "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+    }
+  ],
+  "network_domain_now_allowed": "storage.googleapis.com",
+  "models_downloaded": true,
+  "experiment_mediapipe": "0.10.32",
+  "linux_isolated_opencv": "5.1.0",
+  "app_opencv_constraint": ">=4.10,<5",
+  "main_app_dependencies_modified": false,
+  "windows_wheel": {
+    "file": "mediapipe-0.10.32-py3-none-win_amd64.whl",
+    "bytes": 10211344,
+    "sha256": "438d98977a4e1b0f88070ad16537a328912f847ce9debf236da047b0b483cbfd",
+    "requires": [
+      "absl-py~=2.3",
+      "numpy",
+      "sounddevice~=0.5",
+      "flatbuffers~=25.9",
+      "opencv-contrib-python",
+      "matplotlib"
+    ]
+  },
+  "windows_inference_tested": false,
+  "installed_in_app": false,
+  "default_integration_accepted": false,
+  "decision_reasons": [
+    "Small/distant people not detected in walking fixture",
+    "Hands not detected in 3 recordings; one recording has hand estimates on forehead",
+    "Static hand reference passes but does not validate product handling/temporal tracking",
+    "Need representative product-handling video and reviewed joint estimates before integrating"
+  ],
+  "landmark_quality_certified": false
+}

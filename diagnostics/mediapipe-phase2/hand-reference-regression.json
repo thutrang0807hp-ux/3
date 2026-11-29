@@ -1,0 +1,16 @@
+{
+  "actual_model_inference": true,
+  "fixture": "official mediapipe-assets/thumb_up.jpg + thumb_up_landmarks.pbtxt",
+  "landmarks": 21,
+  "max_abs_xy_delta_from_reference": 7.77802246093584e-06,
+  "mean_abs_xy_delta_from_reference": 3.4936171395404446e-06,
+  "reference_tolerance": 0.03,
+  "within_reference_tolerance": true,
+  "scope": "single static image regression, not temporal or general hand accuracy",
+  "handedness": [
+    {
+      "label": "Right",
+      "score": 0.9835478067398071
+    }
+  ]
+}

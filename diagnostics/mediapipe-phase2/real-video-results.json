@@ -1,0 +1,257 @@
+{
+  "scope": "first 8 seconds, 6 Hz, sequential isolated Linux CPU worker; one run per clip; coverage is not accuracy",
+  "results": [
+    {
+      "source": "walking",
+      "source_sha256": "45cddc9490be69345cbdab64ca583be65987e864ca408038e648db99e10516cf",
+      "schema_version": 2,
+      "experiment_only": true,
+      "integrated_into_app": false,
+      "provider_requests": 0,
+      "mediapipe": "0.10.32",
+      "opencv": "5.1.0",
+      "numpy": "2.5.5",
+      "import_seconds": 0.397,
+      "quality_certified": false,
+      "delegate": "CPU",
+      "opencl": false,
+      "opencv_threads": 2,
+      "inference_thread_limit": "OpenCV/BLAS limited; MediaPipe internal thread count not independently verified",
+      "unknown_fields": [
+        "semantic_action",
+        "grip_contact",
+        "product_operation",
+        "person_identity",
+        "cross_frame_identity",
+        "hand_to_person_binding"
+      ],
+      "gpu_utilization_measured": false,
+      "wall_seconds": 1.3234,
+      "cpu_seconds": 1.5497,
+      "peak_process_rss_mib": 192.59,
+      "model_inference_tested": true,
+      "model_quality_note": "Raw model estimates retained for human/annotated review; coverage is not accuracy and no integration decision is automatic.",
+      "runs": [
+        {
+          "role": "hand",
+          "model": {
+            "bytes": 7819105,
+            "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+          },
+          "samples": 48,
+          "detected_samples": 0,
+          "coverage": 0.0,
+          "coverage_is_accuracy": false,
+          "inference_seconds": 0.3246,
+          "mean_inference_seconds": 0.0068,
+          "run_wall_seconds": 0.4905,
+          "timestamp_basis": "decoded_frame_index_over_fps_CFR_assumption"
+        },
+        {
+          "role": "pose",
+          "model": {
+            "bytes": 5777746,
+            "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+          },
+          "samples": 48,
+          "detected_samples": 0,
+          "coverage": 0.0,
+          "coverage_is_accuracy": false,
+          "inference_seconds": 0.3176,
+          "mean_inference_seconds": 0.0066,
+          "run_wall_seconds": 0.4332,
+          "timestamp_basis": "decoded_frame_index_over_fps_CFR_assumption"
+        }
+      ]
+    },
+    {
+      "source": "david",
+      "source_sha256": "4bbe69b7d097379af4d7ad128f02692820dc57a6d8275ea2b9e7eef4399a3e61",
+      "schema_version": 2,
+      "experiment_only": true,
+      "integrated_into_app": false,
+      "provider_requests": 0,
+      "mediapipe": "0.10.32",
+      "opencv": "5.1.0",
+      "numpy": "2.5.5",
+      "import_seconds": 0.307,
+      "quality_certified": false,
+      "delegate": "CPU",
+      "opencl": false,
+      "opencv_threads": 2,
+      "inference_thread_limit": "OpenCV/BLAS limited; MediaPipe internal thread count not independently verified",
+      "unknown_fields": [
+        "semantic_action",
+        "grip_contact",
+        "product_operation",
+        "person_identity",
+        "cross_frame_identity",
+        "hand_to_person_binding"
+      ],
+      "gpu_utilization_measured": false,
+      "wall_seconds": 1.3002,
+      "cpu_seconds": 1.6499,
+      "peak_process_rss_mib": 197.8,
+      "model_inference_tested": true,
+      "model_quality_note": "Raw model estimates retained for human/annotated review; coverage is not accuracy and no integration decision is automatic.",
+      "runs": [
+        {
+          "role": "hand",
+          "model": {
+            "bytes": 7819105,
+            "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+          },
+          "samples": 48,
+          "detected_samples": 3,
+          "coverage": 0.0625,
+          "coverage_is_accuracy": false,
+          "inference_seconds": 0.4224,
+          "mean_inference_seconds": 0.0088,
+          "run_wall_seconds": 0.5049,
+          "timestamp_basis": "decoded_frame_index_over_fps_CFR_assumption"
+        },
+        {
+          "role": "pose",
+          "model": {
+            "bytes": 5777746,
+            "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+          },
+          "samples": 48,
+          "detected_samples": 48,
+          "coverage": 1.0,
+          "coverage_is_accuracy": false,
+          "inference_seconds": 0.3882,
+          "mean_inference_seconds": 0.0081,
+          "run_wall_seconds": 0.4858,
+          "timestamp_basis": "decoded_frame_index_over_fps_CFR_assumption"
+        }
+      ]
+    },
+    {
+      "source": "dudek",
+      "source_sha256": "679c95a22c71e259971ccaaabf805fdba55c70e224b28eafa7536b7989c722e1",
+      "schema_version": 2,
+      "experiment_only": true,
+      "integrated_into_app": false,
+      "provider_requests": 0,
+      "mediapipe": "0.10.32",
+      "opencv": "5.1.0",
+      "numpy": "2.5.5",
+      "import_seconds": 0.294,
+      "quality_certified": false,
+      "delegate": "CPU",
+      "opencl": false,
+      "opencv_threads": 2,
+      "inference_thread_limit": "OpenCV/BLAS limited; MediaPipe internal thread count not independently verified",
+      "unknown_fields": [
+        "semantic_action",
+        "grip_contact",
+        "product_operation",
+        "person_identity",
+        "cross_frame_identity",
+        "hand_to_person_binding"
+      ],
+      "gpu_utilization_measured": false,
+      "wall_seconds": 1.3178,
+      "cpu_seconds": 1.7739,
+      "peak_process_rss_mib": 200.31,
+      "model_inference_tested": true,
+      "model_quality_note": "Raw model estimates retained for human/annotated review; coverage is not accuracy and no integration decision is automatic.",
+      "runs": [
+        {
+          "role": "hand",
+          "model": {
+            "bytes": 7819105,
+            "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+          },
+          "samples": 48,
+          "detected_samples": 0,
+          "coverage": 0.0,
+          "coverage_is_accuracy": false,
+          "inference_seconds": 0.3124,
+          "mean_inference_seconds": 0.0065,
+          "run_wall_seconds": 0.4504,
+          "timestamp_basis": "decoded_frame_index_over_fps_CFR_assumption"
+        },
+        {
+          "role": "pose",
+          "model": {
+            "bytes": 5777746,
+            "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+          },
+          "samples": 48,
+          "detected_samples": 48,
+          "coverage": 1.0,
+          "coverage_is_accuracy": false,
+          "inference_seconds": 0.4184,
+          "mean_inference_seconds": 0.0087,
+          "run_wall_seconds": 0.5714,
+          "timestamp_basis": "decoded_frame_index_over_fps_CFR_assumption"
+        }
+      ]
+    },
+    {
+      "source": "faceocc2",
+      "source_sha256": "5ffedeca4fb3acfd65e6f6aa71f016f748628727be1e24914fde2198b42089c5",
+      "schema_version": 2,
+      "experiment_only": true,
+      "integrated_into_app": false,
+      "provider_requests": 0,
+      "mediapipe": "0.10.32",
+      "opencv": "5.1.0",
+      "numpy": "2.5.5",
+      "import_seconds": 0.31,
+      "quality_certified": false,
+      "delegate": "CPU",
+      "opencl": false,
+      "opencv_threads": 2,
+      "inference_thread_limit": "OpenCV/BLAS limited; MediaPipe internal thread count not independently verified",
+      "unknown_fields": [
+        "semantic_action",
+        "grip_contact",
+        "product_operation",
+        "person_identity",
+        "cross_frame_identity",
+        "hand_to_person_binding"
+      ],
+      "gpu_utilization_measured": false,
+      "wall_seconds": 1.2804,
+      "cpu_seconds": 1.6048,
+      "peak_process_rss_mib": 191.87,
+      "model_inference_tested": true,
+      "model_quality_note": "Raw model estimates retained for human/annotated review; coverage is not accuracy and no integration decision is automatic.",
+      "runs": [
+        {
+          "role": "hand",
+          "model": {
+            "bytes": 7819105,
+            "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+          },
+          "samples": 48,
+          "detected_samples": 0,
+          "coverage": 0.0,
+          "coverage_is_accuracy": false,
+          "inference_seconds": 0.3471,
+          "mean_inference_seconds": 0.0072,
+          "run_wall_seconds": 0.4378,
+          "timestamp_basis": "decoded_frame_index_over_fps_CFR_assumption"
+        },
+        {
+          "role": "pose",
+          "model": {
+            "bytes": 5777746,
+            "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+          },
+          "samples": 48,
+          "detected_samples": 48,
+          "coverage": 1.0,
+          "coverage_is_accuracy": false,
+          "inference_seconds": 0.4005,
+          "mean_inference_seconds": 0.0083,
+          "run_wall_seconds": 0.5304,
+          "timestamp_basis": "decoded_frame_index_over_fps_CFR_assumption"
+        }
+      ]
+    }
+  ]
+}
