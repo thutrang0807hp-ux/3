@@ -26,7 +26,9 @@ with sync_playwright()as pw:
  page.locator('[data-ms=copy-prompt]').click();assert page.evaluate('navigator.clipboard.readText()')==prompt
  for label in ['Chép prompt','Local viết lại','Về prompt đã dùng','✓ Duyệt clip','Tạo 1 video trên Flow','Đọc lại trạng thái','Kiểm tra clip cũ','Tải báo cáo JSON','Xem lịch sử']:
   expect(page.get_by_role('button',name=label,exact=True)).to_be_visible()
- expect(page.locator('[data-ms=flow-create]')).to_be_disabled()
+ expect(page.locator('[data-ms=flow-create]')).to_be_enabled()
+ assert page.locator('#node-motion-kit').count()==0
+ assert 'Duyệt ảnh' not in page.locator('#modal').inner_text()
  assert not calls,'opening inspector submitted a job'
  assert page.locator('.msSteps').count()==0
  page.screenshot(path='/tmp/motion209-inspector.png')
@@ -40,6 +42,19 @@ with sync_playwright()as pw:
  page.locator('#msEn').fill('');expect(page.locator('[data-ms=flow-create]')).to_be_disabled()
  page.locator('[data-ms=local-rewrite]').click();expect(page.locator('[data-ms=flow-create]')).to_be_enabled()
  assert not calls
+ page.evaluate("""async()=>{
+  const check=(v,m)=>{if(!v)throw Error(m)},s=project.scenes[0],p=clipParts(s)[0],png=project.refs.person.images[0].image;
+  const image=(id)=>({id,image:png});
+  project.refs.person.images=[image('p1'),image('p2')];s.referenceImages={person:['p2']};
+  project.refs.outfit={images:[image('o')],description:''};project.refs.product={images:[image('d1'),image('d2')],description:''};project.refs.background={images:[image('b')],description:''};
+  SFMotionStudio.state().kit=[{approved:true,asset:'missing-generated-kit',input:'stale'}];SFMotionStudio.state().approvedInput=null;
+  let refs=await SFMotionStudio.references(s);check(refs.map(r=>r.role).join(',')==='person,outfit,product,product,background','direct role/order wrong');
+  check(refs.every(r=>r.data===png.split(',')[1]),'reference bytes changed');
+  const before=SFMotionStudio.signature(s,p);s.frameReferenceChoices={outfit:{mode:'keep'},background:{mode:'custom',images:[image('custom')],description:'Custom'}};
+  refs=await SFMotionStudio.references(s);check(refs.map(r=>r.role).join(',')==='person,product,product,background','keep/custom ignored');
+  check(before!==SFMotionStudio.signature(s,p),'scene selection did not invalidate input');
+  project.refs.product.images.push(image('d3'),image('d4'));let blocked=false;try{await SFMotionStudio.references(s)}catch(e){blocked=e.message.includes('1–5')}check(blocked,'too many refs silently truncated');
+ }""")
  assert not errors,errors
  browser.close()
-print('PASS shared sample CSS/layout, nine primary controls, one visible full prompt ready without AI/upload, script/motion bound, approval gate and local rewrite history')
+print('PASS shared sample CSS/layout, nine primary controls, one visible full prompt ready without AI/upload, script/motion bound, direct references without approval gate and local rewrite history')

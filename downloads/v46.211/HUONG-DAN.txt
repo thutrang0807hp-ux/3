@@ -1,0 +1,12 @@
+SceneForge .211 — Motion: clip nguồn + ảnh tham chiếu trực tiếp + prompt
+
+Thoát hẳn SceneForge, chạy bộ cập nhật và chọn đúng thư mục cài app.
+Trong Motion: phân tích video, chọn ảnh ở node Ảnh tham chiếu, mở cảnh và Tạo video trên Flow.
+Không cần node Ảnh khung/Bộ ảnh, không cần duyệt ảnh trước.
+Mỗi cảnh gửi MP4 cắt đúng mốc cảnh, 1–5 ảnh được chọn theo vai trò người/trang phục/sản phẩm/bối cảnh và prompt kèm lời mới từ Kịch bản.
+Giữ nguyên lựa chọn riêng từng cảnh: giữ gốc, lọc ảnh, người được chọn hoặc ảnh riêng. Không dùng ảnh bộ ghép cũ, không tự giảm số ảnh; vượt 5 ảnh sẽ báo để chọn lại.
+Ảnh được gửi theo thứ tự người → trang phục → sản phẩm → bối cảnh, trùng thứ tự R1… trong prompt. Không có ảnh cho vai trò nào thì giữ phần đó từ video gốc.
+Giữ đường tài khoản, SDK video edit, gửi/đợi/tải kết quả của .210. Kết quả vẫn cần xem và duyệt video trước khi ghép.
+Không xóa dữ liệu/bộ ảnh cũ. Kết quả cũ có đầu vào khác được giữ để kiểm tra. Prompt sửa tay được giữ; dùng Local viết lại nếu muốn cập nhật prompt mặc định mới.
+
+Đã kiểm thử Chromium, cắt clip thật bằng ffmpeg, tiến trình CLI giả lập, nhận MP4 và duyệt kết quả; chưa kiểm thử tạo trên Flow thật hay chạy installer Windows.

@@ -91,7 +91,7 @@ async def main():
     assets.set('source',new File([Uint8Array.from(atob(video),c=>c.charCodeAt(0))],'source.mp4',{type:'video/mp4'}));
     project.refs.person={images:[{id:'person',image}],description:'Người'};
     project.script=[{id:'line',start:0,end:4,newText:'Lời mới cho sản phẩm của tôi.',original:'ORIGINAL SAMPLE WORDS'}];
-    const s=sceneRecord(0,4,0,[image]);project.scenes=[s];SFMotionStudio.state().approvedInput=SFMotionStudio.kitInput();render();SFMotionStudio.showDetail(s,clipParts(s)[0]);
+    const s=sceneRecord(0,4,0,[image]);project.scenes=[s];SFMotionStudio.state().approvedInput=null;SFMotionStudio.state().kit=[{approved:true,asset:'must-not-use',input:'stale'}];render();SFMotionStudio.showDetail(s,clipParts(s)[0]);
    }''',{'image':uri,'video':base64.b64encode(source.read_bytes()).decode()})
    await page.locator('[data-ms=flow-create]').click()
    await page.wait_for_function("project.scenes[0].clips.length===1",timeout=30000)

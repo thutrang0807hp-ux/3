@@ -17,7 +17,7 @@ try:
    const file=new File([Uint8Array.from(atob(video),c=>c.charCodeAt(0))],'source.mp4',{type:'video/mp4'});
    project=blankProject();project.id='motion-test';project.workflowVariant='motion';project.source={asset:'source',duration:4,name:'source.mp4'};assets.set('source',file);project.refs.person={images:[{id:'person',image:png}],description:'Người tham khảo'};project.refs.product={images:[{id:'product',image:png}],description:'Sản phẩm'};
    const s=sceneRecord(0,4,0,[png]);s.refsUsed=['person','product'];project.scenes=[s];project.script=[];render();
-   check(document.querySelector('#node-motion-kit')&&document.querySelector('#node-motion-clips'),'motion nodes absent');check(!document.querySelector('#node-clips'),'old generator still visible');check(clipParts(s)[0].generationDuration===4,'motion edit forced eight seconds');
+   check(!document.querySelector('#node-motion-kit')&&document.querySelector('#node-motion-clips'),'direct Motion nodes absent');check(!document.querySelector('#node-clips'),'old generator still visible');check(clipParts(s)[0].generationDuration===4,'motion edit forced eight seconds');
    let blocked=false;try{workflowLocalRequest('flow/simple/jobs',{confirm_send:true})}catch(e){blocked=e.message.includes('không gửi nhầm')};check(blocked,'wrong i2v transport not blocked');
    const fetchBefore=fetch;window.fetch=async(url,options={})=>{
     const u=String(url);if(u==='/local-api/motion-studio/sources'){sent.push({path:'local-upload',size:options.body.size});return new Response(JSON.stringify({id:'msrc-'+'a'.repeat(32),duration:4,sha256:'abc'}),{headers:{'Content-Type':'application/json'}});}
@@ -26,19 +26,15 @@ try:
     return fetchBefore(url,options);
    };
    workflowLocalRequest=async(path,body)=>{sent.push({path,body});if(path==='motion-studio/clips')return {id:'mclip-'+'b'.repeat(32),duration:body.end-body.start,start:body.start,end:body.end};if(path==='gemini-chat/status')return {installed:true,selection:{available:true,token:'token'}};if(path==='gemini-chat/jobs')return {state:'done',result:{mime_type:body.kind==='image'?'image/png':'text/plain',text:JSON.stringify({en:'Replace the person; keep the camera and action.',vi:'Thay người, giữ camera và động tác.'})}};if(path.endsWith('/status'))return {};throw Error('Unexpected '+path);};
-   document.querySelector('[data-ms="approve"]').click();await new Promise(r=>setTimeout(r,70));check(frameApproved(s),'reference approval not accepted');
+   check(frameApproved(s),'direct inputs not ready without approval');
    document.querySelector('[data-ms="detail"]').click();check(document.querySelector('[data-ms-detail]'),'detail missing');document.querySelector('#modal [data-ms="prepare"]').click();await new Promise(r=>setTimeout(r,100));check(document.querySelector('#msDownload'),'handoff missing');check(!document.querySelector('#modal [data-ms="write"]').disabled,'writer remains disabled after preparation');
    check(sent.find(x=>x.path==='motion-studio/clips').body.end===4,'clip bounds wrong');check(SFMotionStudio.state().rows[s.id+':a'].en.includes('source-clip.mp4'),'English default missing');check(sent.filter(x=>x.path==='local-upload').length===1,'source sent more than once');
    document.querySelector('#msVi').value='Thay mặt, giữ nguyên áo';document.querySelector('#msVi').dispatchEvent(new Event('input'));
    document.querySelector('#modal [data-ms="write"]').click();await new Promise(r=>setTimeout(r,100));check(document.querySelector('#msEn').value.startsWith('Replace the person; keep the camera and action.'),'new English overwritten by stale editor');check(document.querySelector('#msVi').value.includes('giữ camera'),'Vietnamese review missing');
    closeModal();render();
-   const angle=document.querySelector('#msAngle');angle.value='back';document.querySelector('[data-ms="kit-create"]').click();await new Promise(r=>setTimeout(r,150));
-   const job=sent.filter(x=>x.path==='gemini-chat/jobs').at(-1);check(job.body.kind==='image'&&job.body.prompt.includes('back view'),'kit angle reset during render');check(SFMotionStudio.state().kit.length===1&&!SFMotionStudio.state().kit[0].approved,'AI kit auto-approved');
-   check(!sent.some(x=>x.path?.startsWith('flow/')&&x.body?.confirm_send),'generated on wrong Flow route');
-   // Restore a clean approved reference state for the file import test.
-   document.querySelector('[data-ms="approve"]').click();await new Promise(r=>setTimeout(r,70));
+   check(!sent.some(x=>x.body?.kind==='image'),'unexpected image generation');
    window.motionFixture={scene:s.id,part:'a'};
-   return {nodes:true,sourceUploads:sent.filter(x=>x.path==='local-upload').length,writingOnly:true,kitUnapproved:true,refsApproved:frameApproved(s)};
+   return {nodes:true,sourceUploads:sent.filter(x=>x.path==='local-upload').length,writingOnly:true,directReferences:true,refsApproved:frameApproved(s)};
   }''',video)
   page.evaluate('closeModal()')
   page.locator('[data-ms="detail"]').first.click()
