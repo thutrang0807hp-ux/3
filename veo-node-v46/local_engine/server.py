@@ -563,6 +563,8 @@ from .simple_flow import install_simple_flow
 SIMPLE_FLOW=install_simple_flow(app,DATA,VAULT,REQUESTS,FLOW_PROVIDER)
 from .motion_studio import install_motion_studio
 MOTION_STUDIO=install_motion_studio(app,DATA)
+from .motion_flow import install_motion_flow
+MOTION_FLOW=install_motion_flow(app,MOTION_STUDIO,SIMPLE_FLOW)
 from .flow_credit import install_flow_credit
 install_flow_credit(app,FLOW_ACCOUNTS,SIMPLE_FLOW,DATA)
 

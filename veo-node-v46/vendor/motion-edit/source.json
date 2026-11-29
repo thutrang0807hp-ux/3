@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/ffroliva/gflow-cli",
+  "commit": "18ae7f69346eadee23a32fb9450325c92aae0967",
+  "version": "0.108.0",
+  "wheel": "gflow_cli-0.108.0-py3-none-any.whl",
+  "sha256": "59087e22c1a6e676a4053319e1d8624fc57a0ca5f983a2ee5c036bc8babee4dd",
+  "license": "MIT",
+  "source_modified": false,
+  "provider_live_tested": false
+}

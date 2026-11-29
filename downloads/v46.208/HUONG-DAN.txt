@@ -1,0 +1,11 @@
+SceneForge .208 · Motion Studio tự gửi và nhận Flow
+1. Thoát hẳn app, chạy EXE và chọn thư mục có SceneForge.exe.
+2. Chọn tài khoản Flow trong Cài đặt như tab Video mẫu.
+3. Motion Studio: chọn/duyệt 1–5 ảnh theo vai trò.
+4. Sửa Lời mới trong node Kịch bản, áp dụng kết quả AI nếu có.
+5. Mở cảnh ở node Video, bấm Tạo video trên Flow · Omni Flash, xác nhận một lượt dùng credit.
+6. App cắt clip, gửi clip/ảnh/prompt và tự nhập video; bạn xem/duyệt rồi ghép.
+Chỉ một lượt Flow đồng thời. Có trạng thái, đọc lại và dừng trong app; không tự gửi lại khi chưa rõ.
+Runtime Motion riêng, không nâng SDK Video mẫu. Dùng tối đa 5 ảnh.
+Đã kiểm thử app với provider giả lập; chưa chạy Flow thật/installer Windows.
+SHA256 fdb55024e4215a145054154ce3c3c69b863ea6503b50d0d1fc8130c94c659081

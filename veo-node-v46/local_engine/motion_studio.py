@@ -1,4 +1,4 @@
-"""Local Motion Studio clip preparation. No cloud submission or account handling."""
+"""Local Motion Studio clip preparation; automatic Flow editing is registered separately."""
 import asyncio
 import base64
 import hashlib
@@ -88,19 +88,24 @@ class MotionStudio:
 
     async def cut(self,body):
         room=text_id(body.get('room_id'));text_id(body.get('scene_id'));text_id(body.get('part_id'))
-        source=self.record(body.get('source_id'),room)
-        try:
-            start=body['start'];end=body['end']
-            if type(start)not in (int,float)or type(end)not in (int,float)or not all(math.isfinite(x)for x in (start,end))or start<0 or end>source['duration']+.1 or not .2<=end-start<=15:raise ValueError()
-        except (KeyError,TypeError,ValueError):raise HTTPException(400,'Mốc clip cần nằm trong nguồn, dài từ 0,2 đến 15 giây.') from None
-        key='mclip-'+hashlib.sha256(json.dumps([source['sha256'],room,body['scene_id'],body['part_id'],start,end,'h264-crf18-v1'],separators=(',',':')).encode()).hexdigest()[:32]
         async with self.gate:
-            self.cleanup();target=self.root/(key+'.mp4')
+            self.cleanup()
+            source=self.record(body.get('source_id'),room)
+            if not source['id'].startswith('msrc-'):
+                raise HTTPException(400,'Cần mã video nguồn Motion Studio.')
+            max_duration=source['duration']+.1 if body['part_id']=='scene' else 15
+            try:
+                start=body['start'];end=body['end']
+                if type(start)not in (int,float)or type(end)not in (int,float)or not all(math.isfinite(x)for x in (start,end))or start<0 or end>source['duration']+.1 or not .2<=end-start<=max_duration:raise ValueError()
+            except (KeyError,TypeError,ValueError):
+                raise HTTPException(400,'Mốc cắt cần nằm trong video nguồn và khớp thời lượng của đoạn.') from None
+            key='mclip-'+hashlib.sha256(json.dumps([source['sha256'],room,body['scene_id'],body['part_id'],start,end,'h264-crf18-v1'],separators=(',',':')).encode()).hexdigest()[:32]
+            target=self.root/(key+'.mp4')
             if target.is_file() and (self.root/(key+'.json')).is_file():return self.record(key,room)
             if self.used()+MAX_SOURCE>MAX_TEMP:raise HTTPException(409,'Vùng tạm Motion Studio gần đầy; dọn bộ tạm rồi thử lại.')
             temp=self.root/(key+'.partial.mp4')
             try:
-                await self.command('ffmpeg','-v','error','-nostdin','-y','-protocol_whitelist','file,pipe','-ss',str(start),'-i',str(self.root/(source['id']+'.src')),'-t',str(end-start),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-avoid_negative_ts','make_zero',str(temp))
+                await self.command('ffmpeg','-v','error','-nostdin','-y','-protocol_whitelist','file,pipe','-ss',str(start),'-i',str(self.root/(source['id']+'.src')),'-t',str(end-start),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-avoid_negative_ts','make_zero','-fs',str(MAX_SOURCE+1),str(temp))
                 if temp.stat().st_size>MAX_SOURCE:raise HTTPException(413,'Clip tạm vượt giới hạn 128 MB.')
                 info=await self.probe(temp)
                 if abs(info['duration']-(end-start))>.3:raise HTTPException(422,'Clip cắt chưa khớp thời lượng yêu cầu.')
@@ -160,16 +165,17 @@ def install_motion_studio(app,root):
     @app.get('/local-api/motion-studio/status')
     async def status():
         if not service.gate.locked():service.cleanup()
-        return dict(local_cut=bool(shutil.which('ffmpeg')and shutil.which('ffprobe')),automatic_flow_edit=False,max_source_bytes=MAX_SOURCE,temporary_bytes=service.used(),temporary_ttl_seconds=TTL)
+        return dict(local_cut=bool(shutil.which('ffmpeg')and shutil.which('ffprobe')),automatic_flow_edit=getattr(service,'flow_edit_available',False),max_source_bytes=MAX_SOURCE,temporary_bytes=service.used(),temporary_ttl_seconds=TTL)
     @app.post('/local-api/motion-studio/sources')
     async def source(request:Request):return await service.upload(request)
     @app.post('/local-api/motion-studio/clips')
     async def clip(body:dict):return await service.cut(body)
     @app.get('/local-api/motion-studio/clips/{key}')
-    async def file(key:str,room_id:str):
+    async def file(key:str,room_id:str,scene_number:int|None=None):
         service.record(key,room_id)
         if not key.startswith('mclip-'):raise HTTPException(400,'Cần mã clip.')
-        return FileResponse(service.root/(key+'.mp4'),media_type='video/mp4',filename='source-clip.mp4')
+        filename=f'canh-{scene_number}.mp4' if scene_number is not None and 1<=scene_number<=200 else 'source-clip.mp4'
+        return FileResponse(service.root/(key+'.mp4'),media_type='video/mp4',filename=filename)
     @app.post('/local-api/motion-studio/package')
     async def package(body:dict):return await service.package(body)
     @app.post('/local-api/motion-studio/clear')

@@ -27,3 +27,7 @@
 .msSteps{display:flex;gap:20px;flex-wrap:wrap;padding:0 0 0 18px;font-size:11px;color:#a8b5c5}
 .msVideoEditor>small,.msReferenceList{font-size:11px;color:#9daab9;line-height:1.6}
 @media(max-width:720px){.msVideoDetail{grid-template-columns:1fr}.msVideoPreview>video,.msVideoPreview>img{height:35vh}.msVideoEditor{max-height:none}.msVideoGrid{gap:7px}}
+
+.msEffectivePrompt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.6;max-height:220px;overflow:auto}.msVideoEditor [data-ms-flow-status]{padding:12px;border:1px solid #465044;border-radius:9px;margin:12px 0}.msVideoEditor [data-ms-flow-status] b,.msVideoEditor [data-ms-flow-status] small{display:block;font-size:11px;line-height:1.6}.msVideoEditor [data-ms-flow-status] progress{width:100%;margin:8px 0}.msVideoEditor [data-ms=flow-create]{background:#d4f53c;color:#172008;font-weight:700}
+
+.msVideoTile.running{border-color:#74b8ed!important}

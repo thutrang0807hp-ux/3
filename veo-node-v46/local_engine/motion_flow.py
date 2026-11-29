@@ -1,0 +1,151 @@
+"""Source-video editing via untouched original CLI; shares Flow account, gate and ledger."""
+import asyncio,base64,hashlib,io,json,os,re,shutil,time
+from pathlib import Path
+from fastapi import HTTPException
+from PIL import Image
+UUID=re.compile(r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$')
+MODELS=('omni-1.2-flash','omni-1.2')
+
+def json_result(text):
+ decoder=json.JSONDecoder();found=[]
+ for m in re.finditer(r'(?m)^\s*\{',text):
+  try:value,_=decoder.raw_decode(text[m.end()-1:])
+  except ValueError:continue
+  if isinstance(value,dict)and (value.get('command')=='video edit' or value.get('status')=='fail'and isinstance(value.get('error'),dict)):found.append(value)
+ if len(found)!=1:raise ValueError('CLI chưa trả đúng một báo cáo video edit; giữ lượt, không gửi lại.')
+ return found[0]
+
+class MotionFlow:
+ def __init__(self,sources,flow):self.sources,self.flow=sources,flow
+ def owned(self,rid,room):
+  self.flow.valid_id(rid);meta=self.flow.ledger.metadata(rid)
+  if not meta.get('motion_edit')or meta.get('room_id')!=room:raise HTTPException(404,'Lượt chỉnh clip không thuộc phòng này.')
+  return self.flow.lookup(rid)
+ async def submit(self,body):
+  f=self.flow;rid=body.get('request_id');f.valid_id(rid)
+  from .motion_studio import text_id
+  room=text_id(body.get('room_id'));scene=text_id(body.get('scene_id'));part=text_id(body.get('part'))
+  clip=self.sources.record(body.get('clip_id'),room)
+  if not str(clip.get('id','')).startswith('mclip-')or clip.get('scene_id')!=scene or clip.get('part_id')!=part:raise HTTPException(400,'Clip nguồn không khớp phòng/cảnh/phần.')
+  prompt=body.get('prompt');model=body.get('model','omni-1.2-flash');refs=body.get('references')
+  if body.get('confirm_send')is not True or model not in MODELS or not isinstance(prompt,str)or not prompt.strip()or len(prompt)>16000:raise HTTPException(400,'Cần xác nhận tạo video, model Omni và prompt hợp lệ.')
+  if not isinstance(refs,list)or not 1<=len(refs)<=5:raise HTTPException(400,'Flow video edit nhận 1–5 ảnh tham khảo; giảm số ảnh trước khi gửi.')
+  images=[];total=0
+  for i,row in enumerate(refs):
+   try:
+    role=row['role'];mime=row['mime_type'];raw=base64.b64decode(row['data'],validate=True);total+=len(raw)
+    if role not in ('person','outfit','product','background')or not 0<len(raw)<=6*1024**2 or total>24*1024**2:raise ValueError()
+    with Image.open(io.BytesIO(raw))as image:
+     if image.width*image.height>40_000_000:raise ValueError()
+     actual=Image.MIME[image.format];image.verify()
+    suffix={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[actual]
+    if mime!=actual:raise ValueError()
+   except (KeyError,ValueError,TypeError,OSError):raise HTTPException(400,'Ảnh theo vai trò không hợp lệ.')from None
+   images.append((f'{i+1:02d}-{role}.{suffix}',raw,role))
+  source=self.sources.root/(clip['id']+'.mp4')
+  if not source.is_file()or source.stat().st_size>100*1024**2:raise HTTPException(400,'Thiếu clip nguồn hoặc clip vượt 100 MB.')
+  source_hash=hashlib.sha256(source.read_bytes()).hexdigest()
+  payload={'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
+  digest=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
+  async with f.gate:
+   existing=f.ledger.metadata(rid)
+   if existing:
+    if not existing.get('motion_edit')or existing.get('payload_sha256')!=digest:raise HTTPException(409,'Mã lượt đã dùng cho nội dung khác.')
+    return self.owned(rid,room)
+   selection=f.account_bridge.selection()if f.account_bridge else{}
+   if not selection.get('available')or body.get('selection_token')!=selection.get('token'):raise HTTPException(409,'Tài khoản Flow đã chọn chưa sẵn sàng hoặc đã đổi.')
+   if f.busy()or f.unresolved():raise HTTPException(409,'Flow đang chạy hoặc còn lượt chưa rõ; kiểm tra lượt đó trước.')
+   binding=f.account_bridge.binding(selection['account_id'])
+   if not binding:raise HTTPException(409,'Profile Flow đã chọn không còn dùng được.')
+   payload['account_id']=selection['account_id']
+   f.ledger.claim(rid,payload)
+   f.ledger.set_metadata(rid,{'transport':'simple_flow','motion_edit':True,'payload_sha256':digest,'part':part,'engine':'gflow-cli-video-edit','phase':'preparing','message':'Đang chuẩn bị video edit qua tài khoản Flow đã chọn.','generation_not_started':True})
+   folder=f.root/(rid+'.motion');folder.mkdir(exist_ok=True)
+   try:
+    shutil.copyfile(source,folder/'source-clip.mp4')
+    for name,raw,_ in images:(folder/name).write_bytes(raw)
+    (folder/'reference-map.json').write_text(json.dumps(payload['references']))
+   except BaseException:
+    f.ledger.finish(rid,'failed');raise
+   f.active=rid;f.pinned_account=payload['account_id'];f.pinned_room=room;f.sent=False;f.cancel_reason=None;f.state='running'
+   f.task=asyncio.create_task(self.run(rid,payload,clip,folder,binding));f.tasks[rid]=f.task
+   return f.lookup(rid)
+ async def run(self,rid,payload,clip,folder,binding):
+  f=self.flow;process=None;started=False
+  from .flow_gflow_cli import safe_log
+  from .flow_cli_progress import CliProgress,communicate_live
+  class Monitor(CliProgress):
+   def observe(self,value):
+    if value.get('event')=='migrated_video_edit.dispatch':value={**value,'event':'migrated.dispatch'}
+    super().observe(value)
+  monitor=Monitor(f,rid,None)
+  try:
+   from .motion_edit_runtime import runtime
+   from .flow_cli_bundle import prepare_profile
+   f.phase(rid,'opening','Đang mở CLI gốc video edit · clip nguồn và ảnh tham khảo.')
+   repo=await asyncio.to_thread(runtime,f.data)
+   await f.disconnect_browser()
+   home,profile=await asyncio.to_thread(prepare_profile,f.data,payload['account_id'],binding)
+   current=f.account_bridge.selection()
+   if not current.get('available')or current.get('account_id')!=payload['account_id']or f.account_bridge.binding(payload['account_id'])!=binding:raise RuntimeError('Tài khoản đã đổi; chưa gọi Flow.')
+   if hashlib.sha256((folder/'source-clip.mp4').read_bytes()).hexdigest()!=payload['source_sha256']:raise RuntimeError('Clip nguồn đã đổi; chưa gọi Flow.')
+   for row in payload['references']:
+    if hashlib.sha256((folder/row['name']).read_bytes()).hexdigest()!=row['sha256']:raise RuntimeError('Ảnh tham khảo đã đổi; chưa gọi Flow.')
+   out=folder/'output';out.mkdir(exist_ok=True)
+   ratio='9:16'if clip['height']>clip['width']else'16:9'
+   args=[str(repo/'python.exe'),'-m','gflow_cli','video','edit','--profile',profile,'--model',payload['model'],'--aspect',ratio,'--resolution','720p','--project-name','SceneForge Motion Studio','--out-dir',str(out),'--json']
+   for row in payload['references']:args+=['--ref',str(folder/row['name'])]
+   args+=['--',str(folder/'source-clip.mp4'),payload['prompt']]
+   env=dict(os.environ,GFLOW_CLI_HOME=str(home),GFLOW_CLI_UPDATE_CHECK='0',NO_COLOR='1',TERM='dumb',PYTHONUTF8='1',PYTHONUNBUFFERED='1',PYTHONNOUSERSITE='1',GFLOW_CLI_LOG_LEVEL='INFO',GFLOW_CLI_LOG_FORMAT='json')
+   env.pop('PYTHONPATH',None);env.pop('PYTHONHOME',None)
+   f.ledger.set_metadata(rid,{'generation_not_started':False,'generation_granted':True,'cli':{'entrypoint':'-m gflow_cli video edit','profile':profile},'generation_settings':{'ratio':ratio,'model':payload['model']}})
+   f.sent=True;started=True;f.phase(rid,'submitting','CLI đang gửi clip nguồn + ảnh + prompt lên Flow; không tự gửi lại.')
+   try:
+    process=await asyncio.create_subprocess_exec(*args,cwd=str(repo),env=env,stdin=asyncio.subprocess.DEVNULL,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,**({'creationflags':0x08000000}if os.name=='nt'else{}))
+   except OSError:
+    started=False;f.sent=False;raise
+   stdout,stderr=await asyncio.wait_for(communicate_live(process,monitor),1200)
+   text=stdout.decode(errors='replace');logs={'exit_code':process.returncode,'stdout':safe_log(text,payload['prompt']),'stderr':safe_log(stderr.decode(errors='replace'),payload['prompt'])}
+   f.ledger.set_metadata(rid,{'engine_diagnostics':logs})
+   result=json_result(text)
+   if result.get('status')=='fail'and isinstance(result.get('error'),dict):
+    error=result['error'];no_spend=error.get('charged')=='no'
+    message=safe_log(str(error.get('detail')or error.get('title')or 'Flow video edit từ chối yêu cầu.'),payload['prompt'])
+    f.ledger.set_metadata(rid,{'generation_not_started':no_spend,'provider_error':{'class':error.get('class'),'charged':error.get('charged'),'next_action':error.get('next_action')}})
+    if no_spend:started=False;f.sent=False;f.ledger.set_metadata(rid,{'generation_granted':False})
+    raise RuntimeError(message)
+   if process.returncode or result.get('succeeded')is not True:raise RuntimeError('Flow chưa xác nhận chỉnh video thành công; giữ lượt để kiểm tra.')
+   media=result.get('media_id')
+   if not isinstance(media,str)or not UUID.fullmatch(media)or not monitor.project:raise RuntimeError('Kết quả chưa có định danh dự án/video hợp lệ.')
+   if monitor.identity and monitor.identity['media_id']!=media:raise RuntimeError('Mã video trả về không khớp lượt đang theo dõi.')
+   path=Path(result.get('local_path')or'').resolve()
+   if not path.is_file()or not path.is_relative_to(out.resolve())or not 0<path.stat().st_size<=100*1024**2:raise RuntimeError('Tệp trả về không thuộc thư mục của lượt chỉnh clip.')
+   info=await self.sources.probe(path)
+   if abs(info['duration']-clip['duration'])>.35 or abs(info['width']/info['height']-clip['width']/clip['height'])>.03:raise RuntimeError('Video kết quả không khớp thời lượng/tỉ lệ clip nguồn; giữ tệp để rà.')
+   target=f.root/(rid+path.suffix);path.replace(target)
+   identity={'media_id':media,'project_id':monitor.project,'workflow_id':(monitor.identity or{}).get('workflow_id')}
+   saved={'file':target.name,'mime_type':'video/webm'if target.suffix=='.webm'else'video/mp4','sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'bytes':target.stat().st_size,'origin':'flow','kind':'video','model':payload['model'],'settings':{'ratio':ratio},'motion_edit':True,'provider_identity':identity,**{k:payload[k]for k in ('room_id','scene_id','part','account_id')}}
+   f.ledger.set_metadata(rid,{'provider_task':{**identity,'association_confirmed':True,'state':'complete'},'phase':'complete','message':'Đã nhận video chỉnh sửa về đúng cảnh.'});f.ledger.finish(rid,'done',saved);f.state='ready';f.message='Đã nhận video chỉnh sửa về đúng cảnh.'
+  except BaseException as error:
+   f.ledger.finish(rid,'unknown'if started else'failed')
+   message='Đã dừng trong app; kiểm tra lượt Flow trước khi tạo lại.'if isinstance(error,asyncio.CancelledError)else safe_log(str(error),payload['prompt'])
+   f.ledger.set_metadata(rid,{'message':message,'generation_not_started':not started,'phase':'unknown'if started else'failed'});f.state='unknown'if started else'failed';f.message=message
+   if isinstance(error,asyncio.CancelledError):raise
+  finally:
+   if process and process.returncode is None:process.kill();await process.communicate()
+   f.active=None;f.tasks.pop(rid,None);f.pinned_account=None;f.pinned_room=None;f.sent=False
+
+def install_motion_flow(app,sources,flow):
+ service=MotionFlow(sources,flow);sources.flow_edit_available=True
+ @app.post('/local-api/motion-studio/jobs')
+ async def submit(body:dict):return await service.submit(body)
+ @app.get('/local-api/motion-studio/jobs/{rid}')
+ async def read(rid:str,room_id:str):return service.owned(rid,room_id)
+ @app.get('/local-api/motion-studio/jobs/{rid}/file')
+ async def file(rid:str,room_id:str):service.owned(rid,room_id);return flow.file(rid)
+ @app.post('/local-api/motion-studio/stop')
+ async def stop(body:dict):
+  service.owned(body.get('request_id'),body.get('room_id'))
+  if flow.active==body.get('request_id'):await flow.stop('Dừng Motion Studio')
+  return service.owned(body.get('request_id'),body.get('room_id'))
+ return service
