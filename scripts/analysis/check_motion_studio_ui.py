@@ -8,7 +8,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox']);page=browser.new_page(viewport={'width':1440,'height':1000});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-  page.goto(f'http://127.0.0.1:{server.server_port}/workflow.html?mode=reference');page.wait_for_function('!!window.SFFrameIdentity&&!!window.SFPromptPipeline')
+  page.route('**/workflow.html?mode=reference',lambda r:r.fulfill(body=(ROOT/'workflow.html').read_text().replace('<script id="frame-studio-node">','<script>if(!project)project=blankProject();</script><script id="frame-studio-node">'),content_type='text/html'));page.goto(f'http://127.0.0.1:{server.server_port}/workflow.html?mode=reference');page.wait_for_function('!!window.SFFrameIdentity&&!!window.SFPromptPipeline')
   import base64
   video=base64.b64encode(Path('/tmp/motion-ui-fixture.mp4').read_bytes()).decode()
   result=page.evaluate(r'''async video=>{
@@ -27,7 +27,7 @@ try:
    };
    workflowLocalRequest=async(path,body)=>{sent.push({path,body});if(path==='motion-studio/clips')return {id:'mclip-'+'b'.repeat(32),duration:body.end-body.start,start:body.start,end:body.end};if(path==='gemini-chat/status')return {installed:true,selection:{available:true,token:'token'}};if(path==='gemini-chat/jobs')return {state:'done',result:{mime_type:body.kind==='image'?'image/png':'text/plain',text:JSON.stringify({en:'Replace the person; keep the camera and action.',vi:'Thay người, giữ camera và động tác.'})}};if(path.endsWith('/status'))return {};throw Error('Unexpected '+path);};
    document.querySelector('[data-ms="approve"]').click();await new Promise(r=>setTimeout(r,70));check(frameApproved(s),'reference approval not accepted');
-   document.querySelector('[data-ms="prepare"]').click();await new Promise(r=>setTimeout(r,100));check(document.querySelector('#msDownload'),'handoff missing');check(!document.querySelector('#modal [data-ms="write"]').disabled,'writer remains disabled after preparation');
+   document.querySelector('[data-ms="detail"]').click();check(document.querySelector('[data-ms-detail]'),'detail missing');document.querySelector('#modal [data-ms="prepare"]').click();await new Promise(r=>setTimeout(r,100));check(document.querySelector('#msDownload'),'handoff missing');check(!document.querySelector('#modal [data-ms="write"]').disabled,'writer remains disabled after preparation');
    check(sent.find(x=>x.path==='motion-studio/clips').body.end===4,'clip bounds wrong');check(SFMotionStudio.state().rows[s.id+':a'].en.includes('source-clip.mp4'),'English default missing');check(sent.filter(x=>x.path==='local-upload').length===1,'source sent more than once');
    document.querySelector('#msVi').value='Thay mặt, giữ nguyên áo';document.querySelector('#msVi').dispatchEvent(new Event('input'));
    document.querySelector('#modal [data-ms="write"]').click();await new Promise(r=>setTimeout(r,100));check(document.querySelector('#msEn').value==='Replace the person; keep the camera and action.','new English overwritten by stale editor');check(document.querySelector('#msVi').value.includes('giữ camera'),'Vietnamese review missing');
@@ -40,14 +40,19 @@ try:
    window.motionFixture={scene:s.id,part:'a'};
    return {nodes:true,sourceUploads:sent.filter(x=>x.path==='local-upload').length,writingOnly:true,kitUnapproved:true,refsApproved:frameApproved(s)};
   }''',video)
-  page.locator('[data-ms="import"]').first.click()
+  page.evaluate('closeModal()')
+  page.locator('[data-ms="detail"]').first.click()
+  page.locator('#msImportResult').click()
   page.locator('input[data-motion-result]').set_input_files('/tmp/motion-ui-fixture.mp4')
   page.wait_for_function('project.scenes[0].clips.length===1')
   assert page.evaluate('readyCount()')==0
-  page.locator('[data-ms="view"]').first.click();page.locator('#msAcceptResult').click()
+  page.evaluate('closeModal()')
+  page.locator('[data-ms="detail"]').first.click();page.locator('[data-ms="view"]').first.click();page.locator('#msAcceptResult').click()
   imported=page.evaluate('({clips:project.scenes[0].clips.length,ready:readyCount(),duration:project.scenes[0].clips[0].duration,chosen:project.scenes[0].chosen.a,model:project.scenes[0].clips[0].model})')
   assert imported['ready']==1 and imported['model']=='flow-edit-imported',imported
-  page.locator('[data-ms="import"]').first.click();page.locator('input[data-motion-result]').set_input_files('/tmp/motion-ui-fixture.mp4');page.wait_for_function('project.scenes[0].clips.length===2')
+  page.evaluate('closeModal()')
+  page.locator('[data-ms="detail"]').first.click()
+  page.locator('#msImportResult').click();page.locator('input[data-motion-result]').set_input_files('/tmp/motion-ui-fixture.mp4');page.wait_for_function('project.scenes[0].clips.length===2')
   assert page.evaluate('project.scenes[0].clips[0].id!==project.scenes[0].clips[1].id')
   page.screenshot(path='/tmp/motion-studio-workspace.png')
   assert not errors,errors

@@ -1,0 +1,7 @@
+SceneForge .207 · Motion Studio
+Thoát hẳn app, chạy EXE, chọn thư mục có SceneForge.exe rồi mở lại.
+Node video mới: lưới cảnh + bộ lọc + chi tiết clip/prompt/phiên bản.
+Luồng: chuẩn bị clip và ảnh → tải gói → chỉnh trên Flow → nhập kết quả → xem/duyệt → ghép.
+Bản này chưa tự gửi video-edit lên Flow; không gửi nhầm qua chế độ tạo từ ảnh.
+Giữ toàn bộ tệp .206 ngoài workflow.html. Chưa kiểm thử installer Windows/Flow thật.
+SHA256 7e232fd9d93fc7edc1bd01f5930ac5ceb05bfbb2d86435046d14db24d3c0a481
