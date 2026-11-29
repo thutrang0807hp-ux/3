@@ -1,0 +1,10 @@
+{
+  "changed_payload_files": [
+    "files/app/dist/web-demo/index.html",
+    "files/app/dist/web-demo/studio.html"
+  ],
+  "all_manifest_hashes_verified": true,
+  "workflow_v61_analyzer_and_generation_backends_unchanged": true,
+  "windows_executed": false,
+  "user_machine_latency_confirmed_fixed": false
+}

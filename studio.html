@@ -670,9 +670,9 @@ window.SFProviderReceipts={jobWireId,jobPostFailure,jobReadRecord,jobReadError,w
 window.SceneForgeCloseTrace={async step(stage,action){
  const at=performance.now();let panel;
  const show=(detail)=>{panel??=document.getElementById('sfCloseDiagnostic');if(!panel){panel=document.createElement('div');panel.id='sfCloseDiagnostic';panel.style.cssText='position:fixed;z-index:2147483647;left:24px;right:24px;bottom:24px;padding:18px;background:#291b16;color:#ffe5c4;border:1px solid #ad7745;border-radius:12px;white-space:pre-wrap;font:14px system-ui';document.body.append(panel);}panel.textContent=detail;};
- const manual=!!window.SceneForgeManualSave;const timer=manual?null:setInterval(()=>show('Đang đóng · '+stage+'\n'+(window.SceneForgeStorage?.state?.phase||'Đang chờ lưu dữ liệu.')+'\nChưa xác nhận lưu xong.'),2500);
+ const manual=!!window.SceneForgeManualSave;const timer=manual?null:setInterval(()=>show('Đang lưu · '+stage+'\n'+(window.SceneForgeStorage?.state?.phase||'Đang chờ lưu dữ liệu.')+'\nChưa xác nhận lưu xong.'),2500);
  try{const result=await action();clearInterval(timer);panel?.remove();return result;}
- catch(e){clearInterval(timer);if(String(e.message).includes('Dữ liệu đang thay đổi')){panel?.remove();throw e;}const report={stage,phase:window.SceneForgeStorage?.state?.phase||'',error:String(e?.message||e),elapsed_ms:Math.round(performance.now()-at),at:new Date().toISOString()};try{localStorage.setItem('sceneforge-close-error',JSON.stringify(report));}catch{}show((manual?'Chưa lưu được · ':'Chưa đóng được · ')+stage+'\n'+report.error+'\nDữ liệu chưa được xác nhận lưu xong. Chụp thông báo này để kiểm tra.');throw e;}
+ catch(e){clearInterval(timer);if(String(e.message).includes('Dữ liệu đang thay đổi')){panel?.remove();throw e;}const report={stage,phase:window.SceneForgeStorage?.state?.phase||'',error:String(e?.message||e),elapsed_ms:Math.round(performance.now()-at),at:new Date().toISOString()};try{localStorage.setItem('sceneforge-close-error',JSON.stringify(report));}catch{}show('Chưa lưu được · '+stage+'\n'+report.error+'\nDữ liệu chưa được xác nhận lưu xong. Chụp thông báo này để kiểm tra.');throw e;}
 }};
 
 // IndexedDB remains a recoverable working cache. Verified SQLite checkpoints own the durable library.
@@ -700,6 +700,17 @@ window.SceneForgeStorage=(()=>{
  }
 
  function change(d,s,k){if(suppress||!schemas[d]?.includes(s))return;dirty.add(identity(d,s,k));epoch++;localStorage.setItem('sceneforge-library-dirty','1');rememberDirty();announce();if(active&&!timer)timer=setTimeout(()=>{timer=null;checkpoint().catch(()=>{});},1800);}
+ // Blob instanceof is realm-specific. Source videos are often parent Files
+ // written by a workflow iframe; use the native brand check, not size/name.
+ const blobSize=Object.getOwnPropertyDescriptor(Blob.prototype,'size').get;
+ function isNativeBlob(value){try{blobSize.call(value);return true;}catch{return false;}}
+ function mediaPhase(action,path,blob){phase=action+' · '+(blob.size/1024/1024).toFixed(1)+' MB · '+(blob.name||path).slice(-100);announce();}
+ async function uploadMedia(blob,path){
+  mediaPhase('Ghi tư liệu mới vào kho',path,blob);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
+  try{const res=await fetch('/local-api/library/assets',{method:'POST',signal:controller.signal,headers:{'X-SceneForge-Local':'1','Content-Type':blob.type||'application/octet-stream'},body:blob});if(!res.ok)throw Error('Chưa ghi được file vào kho.');return await res.json();}
+  catch(e){if(controller.signal.aborted)throw Error('Kho chưa xác nhận ghi tư liệu sau 120 giây. Bản nháp được giữ; chưa xác nhận lưu xong.');throw e;}finally{clearTimeout(timer);}
+ }
+
  function observeWindow(w){
   if(!enabled||w.IDBObjectStore.prototype.__sfStorage)return;
   const proto=w.IDBObjectStore.prototype;Object.defineProperty(proto,'__sfStorage',{value:true});
@@ -707,7 +718,7 @@ window.SceneForgeStorage=(()=>{
    const tx=this.transaction,d=tx.db.name,s=this.name;if(!schemas[d]?.includes(s))return old.apply(this,args);
    // IDB copies Blob bytes synchronously. Keep only the immutable source
    // handles from our workflow's asset list, not mutable project metadata.
-   const source=d==='sceneforge-workflows'&&s==='projects'&&['put','add'].includes(method)&&Array.isArray(args[0]?.assetEntries)?args[0].assetEntries.map(entry=>Array.isArray(entry)&&entry[1] instanceof w.Blob?{key:entry[0],blob:entry[1]}:null):null;
+   const source=d==='sceneforge-workflows'&&s==='projects'&&['put','add'].includes(method)&&Array.isArray(args[0]?.assetEntries)?args[0].assetEntries.map(entry=>Array.isArray(entry)&&isNativeBlob(entry[1])?{key:entry[0],blob:entry[1]}:null):null;
    const req=old.apply(this,args),key=method==='delete'?args[0]:undefined;
    tx.addEventListener('complete',()=>{
     if(d==='sceneforge-workflows'&&s==='projects'){
@@ -739,10 +750,10 @@ window.SceneForgeStorage=(()=>{
  }
 
  function cachePut(cache,key,value){cache.delete(key);cache.set(key,value);const url=cache===urlCache,limit=url?32:128,budget=(url?16:128)*1024*1024;let bytes=[...cache.entries()].reduce((n,[k,v])=>n+(url?k.length*2:v.blob?.size||0),0);while(cache.size>limit||bytes>budget){const oldest=cache.keys().next().value;if(oldest===undefined)break;bytes-=url?oldest.length*2:cache.get(oldest).blob?.size||0;cache.delete(oldest);}}
- async function reusableHash(blob){if(blob.size<8*1024*1024||!window.SceneForgePortable?.fingerprintWorker)return null;const hash=await contentHash(blob);const found=await api('assets/check',{hash,size:blob.size});return found.exists?hash:null;}
+ async function reusableHash(blob,path=''){if(blob.size<8*1024*1024||!window.SceneForgePortable?.fingerprintWorker)return null;mediaPhase('Tính hash và kiểm tra tư liệu',path,blob);const hash=await contentHash(blob);const found=await api('assets/check',{hash,size:blob.size},undefined,30000);return found.exists?hash:null;}
  async function encode(value,path='',session=null){
   await yieldMetadata();
-  if(value instanceof Blob){if(comparing){const h=await contentHash(value);return {$sf:value instanceof File?'file':'blob',hash:h,type:value.type,name:value.name,lastModified:value.lastModified};}const source=immutableSource(path,value,session),known=source&&immutableHashes.get(source);if(known)return {$sf:value instanceof File?'file':'blob',hash:known,type:value.type,name:value.name,lastModified:value.lastModified};const prior=blobCache.get(path);let hash;if(prior&&await equalBlob(prior.blob,value))hash=prior.hash;else{hash=await reusableHash(value);if(!hash){const res=await fetch('/local-api/library/assets',{method:'POST',headers:{'X-SceneForge-Local':'1','Content-Type':value.type||'application/octet-stream'},body:value});if(!res.ok)throw Error('Chưa ghi được file vào kho.');const asset=await res.json();hash=asset.hash;}cachePut(blobCache,path,{blob:value,hash});}if(source)session.proofs.set(source,hash);return {$sf:value instanceof File?'file':'blob',hash,type:value.type,name:value.name,lastModified:value.lastModified};}
+  if(value instanceof Blob){if(comparing){const h=await contentHash(value);return {$sf:value instanceof File?'file':'blob',hash:h,type:value.type,name:value.name,lastModified:value.lastModified};}const source=immutableSource(path,value,session),known=source&&immutableHashes.get(source);if(known)return {$sf:value instanceof File?'file':'blob',hash:known,type:value.type,name:value.name,lastModified:value.lastModified};mediaPhase('Đối chiếu byte tư liệu',path,value);const prior=blobCache.get(path);let hash;if(prior&&await equalBlob(prior.blob,value))hash=prior.hash;else{hash=await reusableHash(value,path);if(!hash){const asset=await uploadMedia(value,path);hash=asset.hash;}cachePut(blobCache,path,{blob:value,hash});}if(source)session.proofs.set(source,hash);return {$sf:value instanceof File?'file':'blob',hash,type:value.type,name:value.name,lastModified:value.lastModified};}
   if(typeof value==='string'&&/^data:(image|audio|video)\//.test(value)){let marker=urlCache.get(value);if(!marker){const blob=await(await fetch(value)).blob();marker={...await encode(blob,path,session),$sf:'dataurl'};cachePut(urlCache,value,marker);}return marker;}
   if(value===undefined)return {$sf:'undefined'};
   if(value===null||typeof value!=='object')return value;

@@ -1,0 +1,16 @@
+{
+  "before": {
+    "repeat_byte_slice_reads": 4,
+    "parent_file_not_instanceof_child_blob": true,
+    "final_revision": 4,
+    "uploads": 2,
+    "same_size_name_date_replacement_detected": true
+  },
+  "after": {
+    "repeat_byte_slice_reads": 0,
+    "parent_file_not_instanceof_child_blob": true,
+    "final_revision": 4,
+    "uploads": 2,
+    "same_size_name_date_replacement_detected": true
+  }
+}
