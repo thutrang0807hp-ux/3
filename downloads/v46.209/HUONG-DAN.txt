@@ -1,0 +1,6 @@
+SceneForge .209
+Thoát hẳn app → chạy cập nhật → mở Motion → bấm một cảnh.
+Prompt đầy đủ hiện sẵn, không cần bấm Chuẩn bị trước.
+Bố cục và nút chính giống Video mẫu. Các công cụ làm tay/AI bản Anh trong Nâng cao.
+Giữ tự gửi video edit và nhận kết quả của .208; nguồn Flow thật/installer Windows chưa kiểm chứng.
+SHA256 d1efb9b576079ed9d31e3480042dace9eb2d014d0b70788223e65adf1838fdbb

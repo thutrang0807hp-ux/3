@@ -34,13 +34,13 @@ with sync_playwright() as pw:
   page.locator(f'[data-ms="filter"][data-filter="{key}"]').click();expect(page.locator('.msVideoTile')).to_have_count(total)
  before=len(posts);page.locator('.msVideoTile').first.click();expect(page.locator('[data-ms-detail]')).to_be_visible()
  expect(page.locator('#modalTitle')).to_contain_text('Cảnh 1')
- page.locator('#msVi').fill('Giữ chuyển động, thay người.');page.locator('#msEn').fill('Preserve source motion; replace the person.')
+ page.locator('.msManualTools summary').click();page.locator('#msVi').fill('Giữ chuyển động, thay người.');page.locator('#msEn').fill('Preserve source motion; replace the person.')
  page.locator('[data-ms-detail] [data-ms="detail"]').last.click();expect(page.locator('#modalTitle')).to_contain_text('Cảnh 2')
  page.locator('[data-ms-detail] [data-ms="detail"]').first.click();expect(page.locator('#msVi')).to_have_value('Giữ chuyển động, thay người.')
  assert len(posts)==before,'opening/navigating the detail sent a remote job'
  page.screenshot(path='/tmp/motion207-detail.png')
  page.evaluate('''()=>{const s=project.scenes[0],p=clipParts(s)[0];s.clips.push({...s.clips[0],id:'version2',version:2});SFMotionStudio.showDetail(s,p);}''')
- page.locator('[data-ms-version]').select_option('version2');expect(page.locator('.msVideoPreview>span')).to_contain_text('bản 2')
+ page.locator('[data-ms=version][data-version-id=version2]').click();assert page.evaluate('project.scenes[0].chosen.a')=='version2'
  page.evaluate('closeModal();project.workflowVariant=undefined;render()')
  expect(page.locator('#node-motion-clips')).to_have_count(0);expect(page.locator('#node-videos')).to_have_count(1)
  assert not errors,errors
