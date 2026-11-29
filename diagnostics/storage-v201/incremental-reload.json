@@ -1,0 +1,9 @@
+{
+  "real_video_bytes": 587630,
+  "unchanged_video_reuploads_on_dirty_reload": 0,
+  "unchanged_baseline_rewrites_on_reload": 0,
+  "metadata_edits_preserved": true,
+  "exact_duplicate_only_compacted": true,
+  "linux_chromium": true,
+  "windows_tested": false
+}

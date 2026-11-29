@@ -1,0 +1,21 @@
+{
+  "scope": "Chromium/Linux, 120000 generated technical samples through actual shell checkpoint; mocked local HTTP store, no real disk/network throughput claim",
+  "results": {
+    "before": {
+      "wall_seconds": 20.9805,
+      "max_ui_heartbeat_gap_ms": 1321.2999999998137,
+      "heartbeat_ticks": 1092,
+      "active": true,
+      "dirty": 0,
+      "metadata_bytes": 23776660
+    },
+    "after": {
+      "wall_seconds": 23.364799999999814,
+      "max_ui_heartbeat_gap_ms": 511.40000000037253,
+      "heartbeat_ticks": 1356,
+      "active": true,
+      "dirty": 0,
+      "metadata_bytes": 23776660
+    }
+  }
+}

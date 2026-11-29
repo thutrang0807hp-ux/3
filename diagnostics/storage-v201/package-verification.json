@@ -1,0 +1,13 @@
+{
+  "version": "2026.11.29.46201",
+  "changed_payload_files": [
+    "files/app/dist/web-demo/index.html",
+    "files/app/dist/web-demo/studio.html",
+    "files/app/dist/web-demo/workflow.html"
+  ],
+  "local_analyzer_backend_bytes_unchanged": true,
+  "v61_template_and_generation_transport_bytes_unchanged": true,
+  "all_manifest_hashes_verified": true,
+  "windows_executed": false,
+  "user_machine_lag_confirmed_fixed": false
+}

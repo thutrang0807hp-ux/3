@@ -377,13 +377,20 @@ function estimate(){if(!project.scenes.length)return null;let total=0,known=true
 let workflowEditVersion=0,workflowSavedVersion=-1,workflowSavedId=null;const workflowWrites=new Set();
 function save(){workflowEditVersion++;parent.postMessage({type:'sceneforge:draft-status',dirty:true},location.origin);project.updatedAt=Date.now();$('#saveStatus').textContent='Đang lưu…';clearTimeout(saveTimer);saveTimer=setTimeout(storeProject,350);}
 async function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('sceneforge-workflows',1);r.onupgradeneeded=()=>r.result.createObjectStore('projects',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
-async function writeWorkflowDraft(){
- if(!db)throw Error('Chưa mở được kho bản nháp.');
- const version=workflowEditVersion,id=project.id,payload={...clone(project),assetEntries:[...assets.entries()]};
- const write=new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(payload);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
- workflowWrites.add(write);
- try{await write;workflowSavedVersion=version;workflowSavedId=id;parent.postMessage({type:'sceneforge:draft-status',dirty:workflowSavedVersion!==workflowEditVersion},location.origin);localStorage.setItem('sceneforge-workflow-last',id);$('#saveStatus').textContent='✓ Đã lưu trên máy';}
- finally{workflowWrites.delete(write);}
+let workflowWriteTail=Promise.resolve();
+function writeWorkflowDraft(){
+ if(!db)return Promise.reject(Error('Chưa mở được kho bản nháp.'));
+ const version=workflowEditVersion,id=project.id,assetEntries=[...assets.entries()];let metadata=clone(project);
+ // Register and serialize the entire preparation+IDB write. A slow older
+ // worker reply must never overwrite a newer edit or escape the close flush.
+ const write=workflowWriteTail.catch(()=>{}).then(async()=>{
+  if(metadata.analysis?.local?.result?.scenes?.some(s=>s.local_scene_analysis)&&parent.SFStorageCodec){metadata=await parent.SFStorageCodec.run('compactProject',metadata);if(version===workflowEditVersion&&project.id===id)project.analysis.local.result=clone(metadata.analysis.local.result);}
+  const payload={...metadata,assetEntries};
+  await new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(payload);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+  workflowSavedVersion=version;workflowSavedId=id;parent.postMessage({type:'sceneforge:draft-status',dirty:workflowSavedVersion!==workflowEditVersion},location.origin);localStorage.setItem('sceneforge-workflow-last',id);$('#saveStatus').textContent='✓ Đã lưu trên máy';
+ });
+ workflowWrites.add(write);workflowWriteTail=write;
+ return write.finally(()=>workflowWrites.delete(write));
 }
 async function storeProject(){try{await writeWorkflowDraft();}catch{$('#saveStatus').textContent='Bộ nhớ đầy hoặc chưa lưu được · hãy lưu JSON';}}
 async function flushWorkflowForClose(){
@@ -1250,7 +1257,7 @@ async function g6AnalyzePipeline(options={}){
   const file=cpuSourceFile(),canCPU=cap?.available&&file?.size<=cap.max_bytes&&project.source.duration<=cap.max_seconds;
   if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&!canCPU)throw Error(!file?'Cần chọn lại tệp video nguồn để phân tích trên máy.':!cap?.available?'Công cụ đọc video trên máy chưa sẵn sàng. Mở Công cụ và kiểm tra để sửa cài đặt.':'Video vượt giới hạn xử lý trên máy; dùng tệp tối đa 500 MB và 10 phút.');
   const previousLocal=project.analysis.local?.source===project.source?.asset?project.analysis.local.result:null;
-  const staleCuts=!!previousLocal&&(!previousLocal.cut_detector||previousLocal.cut_detector.revision<3||(project.nodeDesign?.source==='local'&&previousLocal.local_scene_analyzer_version!==1)); // Old results have no verified detector provenance.
+  const staleCuts=!!previousLocal&&(!previousLocal.cut_detector||previousLocal.cut_detector.revision<3||(project.nodeDesign?.source==='local'&&(previousLocal.local_scene_analyzer_version!==1||project.scenes.some(s=>s.cpu?.local_scene_analysis?.version!==1||Math.abs(s.cpu.start-s.start)>.0001||Math.abs(s.cpu.end-s.end)>.0001)))); // Old results have no verified detector provenance.
   const forceCPU=!!options.forceCPU;
   const missingSpeech=cap?.whisper&&cap?.whisper_model&&!project.script.length&&!['transcribed','no_audio'].includes(previousLocal?.speech?.state);
   const missingOcr=cap?.ocr&&previousLocal?.ocr_state!=='sampled';
@@ -1283,7 +1290,7 @@ async function g6AnalyzePipeline(options={}){
     project.scenes=r.scenes.map((s,i)=>{const row=project.scenes.find(old=>(!s.scene_id||old.id===s.scene_id)&&Math.abs(old.start-s.start)<.01&&Math.abs(old.end-s.end)<.01)||sceneRecord(s.start,s.end,i,clone(s.thumbs));row.index=i;row.thumbs=clone(s.thumbs);row.cpu=clone(s);return row;});
     if(!same){project.merge.order=project.scenes.map(s=>s.id);delete project.analysis.semantic;delete project.analysis.pendingAI;if(project.analysis.aiRequest?.state==='received')delete project.analysis.aiRequest;}
     if(r.speech.state==='transcribed')project.script=r.transcript.map(l=>({id:uid(),...clone(l),translation:'',newText:'',faceTalking:false,source:'faster-whisper'}));
-    const savedResult=clone(r);if(r.speech.state==='not_requested'&&previousLocal?.speech?.state==='transcribed'){savedResult.speech=clone(previousLocal.speech);savedResult.transcript=clone(previousLocal.transcript);}for(const row of savedResult.scenes)delete row.evidence_frames;project.analysis.local={source:project.source.asset,at:Date.now(),result:savedResult};project.analysis.cuts=clone(r.cuts);p.steps.cuts='done';delete project.analysis.pendingCPU;delete p.cpuJobId;applyCameraDirections();cpuCrossCheck();for(const key of Object.keys(refNames))autoConnect(key);await storeProject();
+    const savedResult=clone({...r,scenes:r.scenes.map(({local_scene_analysis,evidence_frames,...row})=>({...row,...(local_scene_analysis?{technical_analysis_location:'scene.cpu.local_scene_analysis'}:{})}))});if(r.speech.state==='not_requested'&&previousLocal?.speech?.state==='transcribed'){savedResult.speech=clone(previousLocal.speech);savedResult.transcript=clone(previousLocal.transcript);}for(const row of savedResult.scenes)delete row.evidence_frames;project.analysis.local={source:project.source.asset,at:Date.now(),result:savedResult};project.analysis.cuts=clone(r.cuts);p.steps.cuts='done';delete project.analysis.pendingCPU;delete p.cpuJobId;applyCameraDirections();cpuCrossCheck();for(const key of Object.keys(refNames))autoConnect(key);await storeProject();
    }finally{release?.();}
   }
   const measured=project.analysis.local?.result;

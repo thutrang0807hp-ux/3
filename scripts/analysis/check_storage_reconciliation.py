@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 ROOT=Path(__file__).resolve().parents[2]
 s=(ROOT/'index.html').read_text();module=s[s.index('window.SceneForgeStorage=(()=>{'):s.index('let appBootReady=')]
-fixture='<meta charset="utf-8"><script>window.SceneForgeCloseTrace={step:(name,fn)=>fn()};</script><script>'+module+'''</script><script>
+fixture='<meta charset="utf-8"><script>'+ (ROOT/'scripts/ui/storage_codec.js').read_text()+'</script><script>window.SceneForgeCloseTrace={step:(name,fn)=>fn()};</script><script>'+module+'''</script><script>
 window.putRow=async(key,value)=>{const db=await new Promise((ok,no)=>{const r=indexedDB.open('sceneforge-app-shell',1);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});try{await new Promise((ok,no)=>{const tx=db.transaction('rooms','readwrite');tx.objectStore('rooms').put(value,key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}finally{db.close()}};
 window.storageReady=SceneForgeStorage.ready().then(()=>({ok:true}),e=>({ok:false,message:e.message}));
 </script>'''
@@ -33,8 +33,8 @@ async def main():
    elif path=='browser-bundle':archives.append(r.request.post_data_json);data={'ok':True}
    else:raise AssertionError(path)
    await r.fulfill(status=200,body=json.dumps(data),content_type='application/json')
-  await page.route('**/*',route);await page.goto('http://127.0.0.1/storage-test');assert (await page.evaluate('storageReady'))['ok']
-  other=await page.context.new_page();await other.route('**/*',route);await other.goto('http://127.0.0.1/storage-test');assert not(await other.evaluate('storageReady'))['ok']
+  await page.route('http://**/*',route);await page.goto('http://127.0.0.1/storage-test');assert (await page.evaluate('storageReady'))['ok']
+  other=await page.context.new_page();await other.route('http://**/*',route);await other.goto('http://127.0.0.1/storage-test');assert not(await other.evaluate('storageReady'))['ok']
   refused=await other.evaluate('SceneForgeStorage.recoverWorkingCopy().then(()=>null,e=>e.message)');assert 'cửa sổ khác'in refused and not posts;await other.close()
   await page.evaluate("putRow('original',{id:'original',name:'first edit'})");lost=True
   await page.evaluate('SceneForgeStorage.checkpoint()');state=await page.evaluate('SceneForgeStorage.state');assert state['active']and state['dirty']>0,state
@@ -46,7 +46,7 @@ async def main():
   remote['revision']+=1;remote['records']=[row('original','saved without reply')];remote['mutations']=[{'id':'own-checkpoint','kind':'checkpoint','result_revision':remote['revision']}]
   await page.evaluate("putRow('original',{id:'original',name:'edit after committed checkpoint'})")
   await page.reload();ready=await page.evaluate('storageReady');assert ready['ok'],ready
-  assert remote['records'][0]['value']['name']=='edit after committed checkpoint'
+  await page.evaluate('SceneForgeStorage.checkpoint()');assert remote['records'][0]['value']['name']=='edit after committed checkpoint'
   # New local project + independent remote project merge automatically against durable base.
   await page.evaluate("putRow('local-new',{id:'local-new',name:'Local new project'})")
   remote['revision']+=1;remote['records'].append(row('disk-new','Disk new project'));remote['mutations']=[];dropMerge=True
