@@ -45,3 +45,13 @@
 .msSampleDetail [data-ms=flow-create],.msSampleDetail [data-ms=accept-clip]{background:#d1fa39;color:#182008;font-weight:700}
 
 .msSampleDetail [data-ms-flow-status]:empty{display:none}
+
+/* Same outer gallery and actions as sample-video, with five compact columns. */
+.msVideoNode .vn58 .vnTiles.many{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-height:380px}
+.msVideoNode .vn58 .many .vnSceneTiles{display:contents}
+.msVideoNode .vn58 .many .vnTile{width:100%!important;min-width:0}
+.msVideoNode .vn58 .many .vnTile>small{display:block;font-size:10px!important;max-height:42px;line-height:1.35}
+.msVideoNode .vn58 .vnActions{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+
+.msVideoNode [data-ms=approve-completed],.msVideoNode [data-ms=create-missing]{background:#d1fa39;color:#182008;font-weight:700}
+.msVideoNode [data-ms=create-missing]:disabled{background:#252c33;color:#aab3bf}

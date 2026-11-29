@@ -1,0 +1,7 @@
+SceneForge .210
+Thoát hẳn app → cập nhật → mở Motion Studio.
+Node video cùng bố cục Video mẫu: lưới 5 cột, bộ lọc, tiến độ, Tạo toàn bộ, Duyệt clip xong, Kiểm tra/lịch sử.
+Duyệt bộ ảnh trước. Tạo toàn bộ chỉ gửi clip còn thiếu, lần lượt, một xác nhận cho hàng đợi; mỗi clip có thể dùng credit.
+Dừng gửi thêm không hủy lượt đã gửi. Clip tự nhận nhưng chỉ duyệt khi bạn bấm.
+Backend và runtime giữ nguyên; Flow thật/installer Windows chưa kiểm chứng.
+SHA256 91866d0fe658713ec3539083e672291344b4486222f0c187dc0a09cf89a18b81

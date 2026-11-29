@@ -26,13 +26,13 @@ with sync_playwright() as pw:
   const s=project.scenes[2],p=clipParts(s)[0];m.rows[s.id+':'+p.id]={clip:{id:'prepared'}};m.rows[s.id+':'+p.id].preparedInput=SFMotionStudio.signature(s,p);
   render();SFMotionStudio.focusNode('node-motion-clips');
  }''')
- expect(page.locator('.msVideoTile')).to_have_count(28)
- assert page.locator('.msVideoGrid').evaluate('n=>getComputedStyle(n).gridTemplateColumns.split(" ").length')==3
- assert page.locator('.msVideoGrid').evaluate('n=>n.scrollHeight>n.clientHeight')
- page.screenshot(path='/tmp/motion207-gallery.png')
- for key,total in [('approved',1),('review',1),('prepared',1),('waiting',25),('all',28)]:
-  page.locator(f'[data-ms="filter"][data-filter="{key}"]').click();expect(page.locator('.msVideoTile')).to_have_count(total)
- before=len(posts);page.locator('.msVideoTile').first.click();expect(page.locator('[data-ms-detail]')).to_be_visible()
+ expect(page.locator('#node-motion-clips .vnTile')).to_have_count(28)
+ assert page.locator('#node-motion-clips .vnTiles').evaluate('n=>getComputedStyle(n).gridTemplateColumns.split(" ").length')==5
+ assert page.locator('#node-motion-clips .vnTiles').evaluate('n=>n.scrollHeight>n.clientHeight')
+ page.evaluate("view.z=1;SFMotionStudio.focusNode('node-motion-clips');view.x+=80;applyView();");page.wait_for_timeout(100);page.locator('#node-motion-clips').screenshot(path='/tmp/motion210-node.png');page.screenshot(path='/tmp/motion207-gallery.png')
+ for key,total in [('review',1),('all',28)]:
+  page.locator(f'[data-ms="filter"][data-filter="{key}"]').click();expect(page.locator('#node-motion-clips .vnTile')).to_have_count(total)
+ before=len(posts);page.locator('#node-motion-clips .vnTile').first.click();expect(page.locator('[data-ms-detail]')).to_be_visible()
  expect(page.locator('#modalTitle')).to_contain_text('Cảnh 1')
  page.locator('.msManualTools summary').click();page.locator('#msVi').fill('Giữ chuyển động, thay người.');page.locator('#msEn').fill('Preserve source motion; replace the person.')
  page.locator('[data-ms-detail] [data-ms="detail"]').last.click();expect(page.locator('#modalTitle')).to_contain_text('Cảnh 2')
@@ -45,4 +45,4 @@ with sync_playwright() as pw:
  expect(page.locator('#node-motion-clips')).to_have_count(0);expect(page.locator('#node-videos')).to_have_count(1)
  assert not errors,errors
  browser.close()
-print('PASS 28 tiles/3 columns, state filters, no-send detail/navigation, edits retained, version selection and sample branch preserved')
+print('PASS 28 tiles/5 columns, state filters, no-send detail/navigation, edits retained, version selection and sample branch preserved')

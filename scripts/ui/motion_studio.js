@@ -160,14 +160,16 @@
  function createReason(s,p){
   const row=state().rows[slot(s,p)],j=row?.flowJob;
   if(working)return 'Đang thực hiện thao tác; chờ hoàn tất.';
+  if(motionBatch)return 'Đang chạy hàng đợi; dừng gửi thêm trước khi tạo riêng.';
   if(state().approvedInput!==kitInput())return 'Duyệt ảnh ở node Bộ ảnh trước.';
   const refs=referencePlan();if(!refs.length||refs.length>5)return 'Flow video edit cần 1–5 ảnh tham khảo.';
   if(!assets.has(project.source?.asset))return 'Nạp lại video nguồn trước khi tạo.';
   if(!effectivePrompt(s,p).trim())return 'Nhập prompt chuyển động trước.';
+  if(effectivePrompt(s,p).length>16000)return 'Rút gọn prompt dưới 16.000 ký tự trước khi gửi.';
   if(flowPending(j)||j?.state==='stale')return 'Kiểm tra lượt đã gửi trước khi tạo thêm.';
   return '';
  }
- const flowPosting=new Set();let flowPolling=false;
+ const flowPosting=new Set();let flowPolling=false,motionBatch=null,motionRemote=null,motionRemoteAt=0,motionRemoteRoom=null;
  const flowPending=j=>j&&['prepared','submitted','preparing','queued','running','downloading','unknown','missing','done'].includes(j.state);
  function rowManual(s,p){const row=state().rows[slot(s,p)];return row?.manualFull!==undefined&&row.manualVoice===voiceInput(s,p)?row.manualFull:null;}
  function effectivePrompt(s,p){
@@ -185,7 +187,7 @@
  }
  function paintFlow(s,p){
   const host=document.querySelector('[data-ms-detail]');if(host?.dataset.msDetail!==slot(s,p))return;
-  const row=state().rows[slot(s,p)],job=row?.flowJob,c=chosenClip(s,p.id),locked=working||flowPending(job);
+  const row=state().rows[slot(s,p)],job=row?.flowJob,c=chosenClip(s,p.id),locked=working||flowPending(job)||!!motionBatch;
   if(job&&host.dataset.jobState!==job.state&&['imported','failed','not_submitted','stale'].includes(job.state)){showDetail(s,p);return;}
   host.dataset.jobState=job?.state||'';
   const box=host.querySelector('[data-ms-flow-status]');if(box)box.outerHTML=job?flowStatus(s,p):'<div data-ms-flow-status></div>';
@@ -217,16 +219,16 @@
   catch(e){guard(id);job.message=e.message;if(job.record?.state==='done')job.importError=e.message;if(e.status===404)job.state='missing';await storeProject();}
   paintFlow(s,p);
  }
- async function createFlow(s,p,id){
+ async function createFlow(s,p,id,confirmed=false){
   const previous=state().rows[slot(s,p)]?.flowJob;
   if(flowPending(previous)||previous?.state==='stale')throw Error('Kiểm tra lượt cũ hoặc cho phép lượt mới trước.');
-  const {row,refs}=await prepare(s,p,id);guard(id);showDetail(s,p,refs);
+  const {row,refs}=await prepare(s,p,id);guard(id);if(!motionBatch)showDetail(s,p,refs);
   if(refs.length>5)throw Error('Flow video edit nhận tối đa 5 ảnh; giảm bộ tham khảo trước khi tạo.');
   const status=await workflowLocalRequest('flow/simple/status');guard(id);
   if(!status.selection?.available)throw Error('Chọn tài khoản Flow sẵn sàng trong Cài đặt.');
   if(status.active_request||status.unresolved?.length)throw Error('Flow đang có lượt chạy hoặc chưa rõ kết quả.');
   const prompt=effectivePrompt(s,p),input=signature(s,p);if(!prompt.trim())throw Error('Nhập prompt chuyển động trước.');if(prompt.length>16000)throw Error('Prompt và lời thoại vượt 16.000 ký tự; rút gọn trước khi gửi.');
-  if(!confirm('Chỉnh Cảnh '+(s.index+1)+' trên Flow bằng clip nguồn và '+refs.length+' ảnh? Omni 1.2 Flash · có thể dùng credit.'))return;
+  if(!confirmed&&!confirm('Chỉnh Cảnh '+(s.index+1)+' trên Flow bằng clip nguồn và '+refs.length+' ảnh? Omni 1.2 Flash · có thể dùng credit.'))return;
   if(row.flowJob)(row.flowHistory??=[]).push(row.flowJob);
   const job={id:'flow-'+uid(),state:'prepared',at:Date.now(),input,prompt};row.flowJob=job;
   flowPosting.add(job.id);
@@ -238,7 +240,7 @@
   }catch(e){if(project.id===id){if(job.state!=='not_submitted')job.state=e.status&&e.status<500?'not_submitted':'unknown';job.message=e.message;await storeProject();}throw e;}
   finally{flowPosting.delete(job.id);paintFlow(s,p);}
  }
- setInterval(()=>{if(!isMotion()||flowPolling)return;const id=project.id,targets=rows().filter(({s,p})=>{const j=state().rows[slot(s,p)]?.flowJob;return j&&['prepared','submitted','preparing','queued','running','downloading','done'].includes(j.state)&&!j.importError;});if(!targets.length)return;flowPolling=true;(async()=>{try{for(const {s,p}of targets){guard(id);await readFlow(s,p,id);}}catch{}finally{flowPolling=false;}})();},1800);
+ setInterval(()=>{if(!isMotion()||flowPolling)return;if(Date.now()-motionRemoteAt>10000)refreshNodeFlow();const id=project.id,targets=rows().filter(({s,p})=>{const j=state().rows[slot(s,p)]?.flowJob;return j&&['prepared','submitted','preparing','queued','running','downloading','done'].includes(j.state)&&!j.importError;});if(!targets.length)return;flowPolling=true;(async()=>{try{for(const {s,p}of targets){guard(id);await readFlow(s,p,id);}}catch{}finally{flowPolling=false;}})();},1800);
  const beforeMotionScript=scriptNode;scriptNode=function(...args){const html=beforeMotionScript(...args);return isMotion()?html.replace('<div class="nodeBody">','<div class="nodeBody"><p class="msNotice">Lời mới ở bảng Kịch bản được tự chia theo clip và ghép vào prompt chỉnh video Flow. Giữ nguyên lời gốc để đối chiếu.</p>'):html;};
  function rows(){return project.scenes.flatMap(s=>clipParts(s).map(p=>({s,p,key:slot(s,p)})));}
  function clipState(s,p){
@@ -253,7 +255,7 @@
  function showDetail(s,p,refs=[]){
   const id=project.id,row=ensurePrompt(s,p,refs.length?refs:referencePlan()),list=rows(),index=list.findIndex(r=>r.s===s&&r.p.id===p.id),status=clipState(s,p),c=status.c,j=row.flowJob,reason=createReason(s,p),full=effectivePrompt(s,p);
   state().selected=slot(s,p);
-  const attrs='data-ms-scene="'+s.id+'" data-part="'+p.id+'"',disabled=working||flowPending(j),approved=c?.reviewDecision?.status==='accepted'&&approvalClipState(s,p.id).state==='ready';
+  const attrs='data-ms-scene="'+s.id+'" data-part="'+p.id+'"',disabled=working||flowPending(j)||!!motionBatch,approved=c?.reviewDecision?.status==='accepted'&&approvalClipState(s,p.id).state==='ready';
   const media=c&&assets.has(c.asset)?'<video controls playsinline preload="metadata" src="'+esc(mediaUrl(c.asset))+'"></video>':row.clip?'<video controls playsinline preload="metadata" src="'+esc(sourceClipUrl(row.clip,id))+'"></video>':'<img src="'+esc(displayFrame(s))+'" alt="Ảnh đầu">';
   const nav=(at,label)=>{const r=list[at];return r?btn('detail',label,'data-ms-scene="'+r.s.id+'" data-part="'+r.p.id+'"'):'<button disabled>'+label+'</button>';};
   const versions=s.clips.filter(v=>v.part===p.id),button=(action,label,off=false)=>btn(action,label,attrs+(off?' disabled':''));
@@ -299,15 +301,83 @@
  function chooseResult(s,p){if(working)return;importTarget={room:project.id,scene:s.id,part:p.id,input:signature(s,p)};resultInput.click();}
  resultInput.onchange=async()=>{const file=resultInput.files[0],target=importTarget;resultInput.value='';if(!file||!target)return;await run(async id=>{guard(target.room);const s=sceneBy(target.scene),p=s&&clipParts(s).find(p=>p.id===target.part);if(!p||signature(s,p)!==target.input)throw Error('Đầu vào cảnh đã đổi khi chọn file.');if(state().approvedInput!==kitInput())throw Error('Duyệt bộ tham khảo trước khi nhập kết quả.');if(file.size>100*1024**2)throw Error('Kết quả tối đa 100 MB.');const url=URL.createObjectURL(file);let info;try{info=await useVideo(url,async v=>{if(!Number.isFinite(v.duration)||Math.abs(v.duration-p.duration)>.35||Math.abs(v.videoWidth/v.videoHeight-9/16)>.03)throw Error('Kết quả cần đúng thời lượng đoạn mẫu và tỉ lệ 9:16.');await seekFrame(v,Math.max(0,v.duration-.06));return {duration:v.duration,width:v.videoWidth,height:v.videoHeight,tail:capture(v,Math.min(768,v.videoWidth))};});}finally{URL.revokeObjectURL(url);}guard(id);if(signature(s,p)!==target.input)throw Error('Cảnh đã đổi trước khi nhập.');const c={id:uid(),part:p.id,version:s.clips.filter(c=>c.part===p.id).length+1,asset:putAsset(file),name:file.name,origin:'flow',model:'flow-edit-imported',motionStudio:true,manualImport:true,prompt:state().rows[slot(s,p)]?.en||'',generationSignature:target.input,slotStart:p.start,slotEnd:p.end,createdAt:Date.now(),...info};s.clips.push(c);s.chosen??={};s.chosen[p.id]=c.id;await storeProject();toast('Đã nhập phiên bản '+c.version+'. Các bản trước được giữ.');});};
  function kitNode(){const m=state(),approved=m.approvedInput===kitInput();return node('node-motion-kit',710,70,port('in')+port('out')+'<header><strong>Bộ ảnh nhân vật & đồ</strong><span>'+m.kit.filter(i=>i.approved).length+' ảnh dùng</span></header><div class="nodeBody">'+Object.entries(roleName).map(([role,name])=>'<label class="msScope"><input type="checkbox" data-ms-scope="'+role+'" '+(m.scope.includes(role)?'checked':'')+' '+(working?'disabled':'')+'> Thay '+name.toLowerCase()+'</label>').join('')+'<p>Ảnh gốc lấy từ node Tham khảo. Ảnh người và sản phẩm gửi theo vai trò riêng.</p><div class="msKit">'+m.kit.map(i=>'<div><img src="'+esc(mediaUrl(i.asset))+'" alt="Ảnh '+esc(i.angle)+'"><small>'+esc(i.angle)+'</small>'+btn('kit-use',i.approved?'✓ Đang dùng':'Dùng ảnh này','data-id="'+i.id+'"')+'</div>').join('')+'</div><details><summary>Tạo thêm góc nhìn · tùy chọn</summary><p>Ảnh mặt sau do AI tạo là ước đoán, cần rà; không phải thiết kế 360 chính xác.</p><select id="msAngle"><option value="front">Chính diện</option><option value="three-quarter">Nghiêng ¾</option><option value="back">Phía sau</option></select>'+btn('kit-create','Tạo 1 ảnh')+'<small>Dùng một lượt ảnh Gemini Chat.</small></details>'+btn('kit-receive','Nhận bộ ảnh đã gửi')+'<p>'+btn('approve',approved?'✓ Bộ tham khảo đã duyệt':'Duyệt bộ tham khảo')+'</p></div>','msNode','',330);}
+ async function refreshNodeFlow(id=project.id){
+  motionRemoteAt=Date.now();motionRemoteRoom=id;
+  try{const status=await workflowLocalRequest('flow/simple/status');if(project.id===id&&isMotion()){const changed=JSON.stringify(status.selection)!==JSON.stringify(motionRemote?.selection)||status.active_request!==motionRemote?.active_request;motionRemote=status;if(changed)render();}}
+  catch{if(project.id===id)motionRemote=null;}
+ }
+ function queueCandidates(){
+  if(state().approvedInput!==kitInput()||!assets.has(project.source?.asset))return [];
+  const refs=referencePlan();if(!refs.length||refs.length>5)return [];
+  return rows().filter(({s,p})=>{const j=state().rows[slot(s,p)]?.flowJob;return !chosenClip(s,p.id)&&!flowPending(j)&&j?.state!=='stale'&&!!effectivePrompt(s,p).trim()&&effectivePrompt(s,p).length<=16000;});
+ }
+ function nodeState(s,p){
+  const c=chosenClip(s,p.id),j=state().rows[slot(s,p)]?.flowJob;
+  if(j&&['unknown','missing','stale'].includes(j.state))return {kind:'check',label:'Cần kiểm tra',why:j.message||'Kiểm tra lượt đã gửi'};
+  if(flowPending(j))return {kind:'running',label:'Đang tạo',why:j.message||'Đang chờ Flow'};
+  if(['failed','not_submitted'].includes(j?.state))return {kind:'error',label:'Lỗi',why:j.message||'Lượt tạo chưa hoàn tất'};
+  if(c){const st=resultState(s,p,c);if(st.state!=='ready')return {kind:st.state==='error'?'error':'check',label:'Cần xem',why:st.why};return approvalClipState(s,p.id).state==='ready'?{kind:'approved',label:'Đã duyệt',why:'Đã duyệt clip'}:{kind:'done',label:'Đã nhận',why:'Xem và duyệt clip'};}
+  if(motionBatch?.items.some(r=>r.s===s&&r.p.id===p.id))return {kind:'waiting',label:'Chờ gửi',why:'Trong hàng đợi'};
+  const reason=createReason(s,p);return {kind:reason?'blocked':'waiting',label:reason?'Chờ duyệt':'Chưa tạo',why:reason||'Bấm để xem prompt và tạo clip'};
+ }
+ async function createMissing(){
+  if(working||motionBatch)return;
+  const id=project.id,items=queueCandidates();if(!items.length)throw Error('Không có clip còn thiếu đủ điều kiện.');
+  const status=await workflowLocalRequest('flow/simple/status');guard(id);motionRemote=status;
+  if(!status.selection?.available||status.active_request||status.unresolved?.length)throw Error('Tài khoản Flow đang bận hoặc chưa sẵn sàng; kiểm tra lượt cũ trước.');
+  for(const {s,p}of items)ensurePrompt(s,p);
+  if(!confirm('Tạo '+items.length+' clip còn thiếu trên Flow · Omni 1.2 Flash, lần lượt từng clip? Mỗi clip là một lượt có thể dùng credit. Clip đã có giữ nguyên.'))return;
+  const queue={room:id,items,sent:0,done:0,cancelled:false,inputs:new Map(items.map(r=>[r.key,signature(r.s,r.p)])),account:status.selection.account_id,message:'Đang chuẩn bị hàng đợi…'};motionBatch=queue;render();
+  try{
+   for(const r of items){
+    guard(id);if(queue.cancelled)break;
+    const current=sceneBy(r.s.id),part=current&&clipParts(current).find(p=>p.id===r.p.id);
+    if(current!==r.s||!part||signature(current,part)!==queue.inputs.get(r.key))throw Error('Đầu vào hàng đợi đã đổi; dừng gửi thêm.');
+    if(chosenClip(current,part.id))continue;
+    const selected=await workflowLocalRequest('flow/simple/status');guard(id);
+    if(selected.selection?.account_id!==queue.account)throw Error('Tài khoản đã đổi; dừng hàng đợi.');
+    if(queue.cancelled)break;
+    queue.message='Đang gửi Cảnh '+(current.index+1)+' · '+queue.sent+'/'+items.length+' lượt';render();
+    await createFlow(current,part,id,true);guard(id);queue.sent++;render();
+    const job=state().rows[slot(current,part)].flowJob;
+    while(!queue.cancelled&&job.state!=='imported'){
+     await readFlow(current,part,id);guard(id);
+     if(job.state==='imported')break;
+     if(['unknown','missing','stale','failed','not_submitted'].includes(job.state)||job.importError)throw Error(job.message||'Lượt hiện tại chưa hoàn tất; dừng gửi thêm.');
+     await new Promise(resolve=>setTimeout(resolve,1500));
+    }
+    if(job.state==='imported')queue.done++;
+   }
+   queue.message=queue.cancelled?'Đã dừng gửi thêm. Lượt đang chạy vẫn được theo dõi.':'Đã nhận '+queue.done+'/'+items.length+' clip; xem và duyệt trước khi ghép.';
+  }catch(e){queue.message=e.message;if(project.id===id){error=e.message;toast(e.message);}}
+  finally{
+   if(project.id===id){state().lastBatch={at:Date.now(),sent:queue.sent,done:queue.done,total:items.length,message:queue.message};await storeProject();}
+   if(motionBatch===queue)motionBatch=null;
+   if(project.id===id){await refreshNodeFlow(id);render();}
+  }
+ }
+ async function approveCompleted(){
+  if(working||motionBatch)return;
+  let count=0;
+  for(const {s,p}of rows()){
+   if(nodeState(s,p).kind!=='done')continue;
+   const c=chosenClip(s,p.id);if(!c||resultState(s,p,c).state!=='ready')continue;
+   c.reviewDecision={status:'accepted',at:Date.now()};s.receivedClipIds=[...new Set([...(s.receivedClipIds||[]),c.id])];count++;
+  }
+  await storeProject();render();toast('Đã duyệt '+count+' clip xong.');
+ }
  function clipsNode(){
-  const list=rows(),filter=state().videoFilter||'all',counts={waiting:0,prepared:0,running:0,review:0,approved:0,error:0};
-  for(const r of list)counts[clipState(r.s,r.p).kind]++;
-  const filters=[['all','Tất cả'],['waiting','Chưa chuẩn bị'],['prepared','Đã chuẩn bị'],['running','Đang chạy'],['review','Cần duyệt'],['approved','Đã duyệt'],['error','Lỗi']];
-  const cards=list.filter(r=>filter==='all'||clipState(r.s,r.p).kind===filter).map(({s,p,key})=>{
-   const status=clipState(s,p),c=status.c;
-   return '<button type="button" class="msVideoTile '+status.kind+(state().selected===key?' selected':'')+'" data-ms="detail" data-ms-scene="'+s.id+'" data-part="'+p.id+'" '+(working?'disabled':'')+'><div class="msTileImage"><img loading="lazy" src="'+esc(c?.tail||displayFrame(s))+'" alt="Cảnh '+(s.index+1)+'"><span>'+esc(status.label)+'</span></div><b>Cảnh '+(s.index+1)+' '+p.id+'</b><small>'+p.duration.toFixed(2)+'s'+(c?' · Bản '+c.version:'')+'</small></button>';
+  if(motionRemoteRoom!==project.id||!motionRemoteAt){motionRemoteRoom=project.id;motionRemoteAt=Date.now();queueMicrotask(()=>refreshNodeFlow());}
+  const list=rows(),values=new Map(list.map(r=>[r.key,nodeState(r.s,r.p)])),counts={done:0,approved:0,running:0,error:0,check:0,waiting:0,blocked:0};
+  for(const st of values.values())counts[st.kind]++;
+  const filter=state().videoFilter==='review',finished=counts.done+counts.approved,candidates=queueCandidates();
+  const action=(a,label,off=false,extra='')=>btn(a,label,(off?'disabled ':'')+extra);
+  const groups=project.scenes.map(scene=>{
+   const items=list.filter(r=>r.s===scene&&(!filter||['done','error','check'].includes(values.get(r.key).kind)));
+   return items.length?'<div class="vnSceneTiles">'+items.map(({s,p,key})=>{const st=values.get(key),c=chosenClip(s,p.id);return '<button type="button" class="vnTile '+st.kind+'" data-ms="detail" data-ms-scene="'+s.id+'" data-part="'+p.id+'" title="'+esc(st.why)+'"><div class="vnThumb"><img loading="lazy" src="'+esc(c?.tail||displayFrame(s))+'" alt="Khung cảnh '+(s.index+1)+'"><span class="vnBadge">'+esc(st.label)+'</span>'+(c&&assets.has(c.asset)?'<span class="vnPlay">▶︎</span><small class="vnDuration">'+c.duration.toFixed(1)+'s</small>':'')+(st.kind==='running'?'<span class="vnSpinner"></span>':'')+'</div><b>Cảnh '+(s.index+1)+(clipParts(s).length>1?' · '+p.id:'')+'</b><small>'+esc(st.why)+'</small></button>';}).join('')+'</div>':'';
   }).join('');
-  return node('node-motion-clips',1080,70,port('in')+port('out')+'<header><strong>Video · Motion Studio</strong><span>'+counts.approved+'/'+list.length+' đã duyệt</span></header><div class="nodeBody"><p class="msVideoSummary">'+list.length+' clip · '+counts.prepared+' đã chuẩn bị · '+counts.running+' đang chạy · '+counts.review+' cần duyệt</p><div class="msVideoFilters">'+filters.map(([key,label])=>btn('filter',label+(key==='all'?' '+list.length:' '+counts[key]),'data-filter="'+key+'" aria-pressed="'+(filter===key)+'"')).join('')+'</div><div class="msVideoGrid">'+(cards||'<p class="msEmpty">'+(list.length?'Không có clip trong bộ lọc này.':'Thêm video nguồn và phân tích cảnh trước.')+'</p>')+'</div><div class="msVideoToolbar">'+btn('open-flow','Mở Flow')+'<small>Bấm một cảnh để xem clip, prompt, phiên bản và nhập kết quả.</small></div><details class="msVideoAdvanced"><summary>Công cụ & luồng làm việc</summary>'+note()+btn('clear','Dọn clip tạm của nhánh')+'</details>'+(error?'<p class="msError" role="alert">'+esc(error)+'</p>':'')+'</div>','msNode msVideoNode','',440);
+  const history=state().lastBatch?.message||'';
+  return node('node-motion-clips',1080,70,port('in')+port('out')+'<header><strong>Video Veo</strong><span>'+finished+' xong · '+counts.running+' đang tạo</span></header><div class="nodeBody"><div class="vn43 vn58"><div class="vnSummary"><span>'+project.scenes.length+' cảnh · '+list.length+' clip</span><div>'+action('filter','Tất cả',false,'data-filter="all" aria-pressed="'+!filter+'"')+action('filter','Cần xem '+(counts.done+counts.error+counts.check),false,'data-filter="review" aria-pressed="'+filter+'"')+'</div></div><progress max="'+Math.max(1,list.length)+'" value="'+finished+'" aria-label="Số clip đã nhận"></progress><small>'+finished+'/'+list.length+' clip đã nhận · '+counts.running+' đang tạo · '+(counts.error+counts.check)+' cần kiểm tra</small><div class="vnTiles '+(list.length>6?'many':'')+'">'+(groups||'<p>'+(list.length?'Không có clip cần xem.':'Phân tích video và duyệt ảnh trước khi tạo clip.')+'</p>')+'</div><div class="vnActions">'+(motionBatch?action('batch-cancel','Dừng gửi thêm ('+motionBatch.sent+'/'+motionBatch.items.length+')'):action('create-missing','▶︎ Tạo toàn bộ '+candidates.length+' clip còn thiếu',working||!candidates.length||!motionRemote?.selection?.available||!!motionRemote?.active_request||!!motionRemote?.unresolved?.length))+action('approve-completed','✓ Duyệt '+counts.done+' clip xong',working||!!motionBatch||!counts.done)+'</div>'+(motionBatch?'<p role="status">'+esc(motionBatch.message)+'</p>':history?'<small role="status">'+esc(history)+'</small>':'')+(error?'<p class="vnWarn" role="alert">'+esc(error)+'</p>':'')+'<details class="vnAdvanced"><summary>Kiểm tra và lịch sử</summary>'+action('node-history','Xem lịch sử')+action('open-flow','Mở Flow')+action('refresh-flow','Đọc lại kết nối')+note()+action('clear','Dọn clip tạm của nhánh',working||!!motionBatch)+'</details></div></div>','msNode msVideoNode veo43','',440);
  }
 
  const beforeRender=render;render=function(...args){const value=beforeRender(...args);if(!isMotion())return value;document.querySelectorAll('#node-frames,#node-videos,#node-clips,.frameNode,.clipNode').forEach(n=>n.remove());document.querySelector('#nodes').insertAdjacentHTML('beforeend',kitNode()+clipsNode());document.body.classList.add('motionStudio');requestAnimationFrame(()=>{layoutRows();drawWires();paintMinimap();});return value;};
@@ -335,6 +405,11 @@
  const oldRequest=workflowLocalRequest;workflowLocalRequest=function(path,body){if(isMotion()&&path.startsWith('flow/')&&body?.confirm_send===true)throw Error('Motion Studio dùng lệnh video edit; không gửi nhầm clip nguồn sang chế độ tạo từ ảnh.');return oldRequest(path,body);};
  document.addEventListener('change',e=>{if(!isMotion())return;if(e.target.matches('[data-ms-version]')){if(working)return render();const s=sceneBy(e.target.dataset.msVersion),p=e.target.dataset.part;if(s?.clips.some(c=>c.id===e.target.value&&c.part===p)){s.chosen[p]=e.target.value;save();render();if(document.querySelector('#modal')?.open&&document.querySelector('[data-ms-detail]'))showDetail(s,clipParts(s).find(part=>part.id===p));}return;}if(!e.target.matches('[data-ms-scope]'))return;if(working)return render();const role=e.target.dataset.msScope;state().scope=state().scope.filter(k=>k!==role);if(e.target.checked)state().scope.push(role);state().approvedInput=null;save();render();});
  document.addEventListener('click',e=>{const b=e.target.closest('[data-ms]');if(!b||!isMotion())return;e.preventDefault();e.stopPropagation();const a=b.dataset.ms,angle=document.getElementById('msAngle')?.value||'front',s=sceneBy(b.dataset.msScene),p=s&&clipParts(s).find(p=>p.id===b.dataset.part);
+  if(a==='create-missing'){createMissing().catch(e=>toast(e.message));return;}
+  if(a==='batch-cancel'){if(motionBatch){motionBatch.cancelled=true;motionBatch.message='Đã dừng gửi thêm; giữ lượt đang chạy.';render();}return;}
+  if(a==='approve-completed'){approveCompleted().catch(e=>toast(e.message));return;}
+  if(a==='refresh-flow'){refreshNodeFlow().catch(e=>toast(e.message));return;}
+  if(a==='node-history'){const jobs=rows().flatMap(({s,p})=>{const r=state().rows[slot(s,p)];return [...(r?.flowHistory||[]),...(r?.flowJob?[r.flowJob]:[])].map(j=>({s,p,j}));});modal('Lịch sử tạo video',jobs.length?jobs.map(({s,p,j})=>'<section><b>Cảnh '+(s.index+1)+' '+esc(p.id)+' · '+esc(j.state)+'</b><p>'+esc(j.message||'')+'</p><small>'+esc(j.id)+'</small></section>').join(''):'<p>Chưa có lượt tạo.</p>','<button data-action="close-modal">Đóng</button>');return;}
   if(a==='filter'){state().videoFilter=b.dataset.filter;save();render();return;}
   if(a==='detail'){if(s&&p&&!working){showDetail(s,p);save();}return;}
   if(a==='copy-prompt'){if(s&&p){const field=document.querySelector('#msEn');const fallback=()=>{field.focus();field.select();document.execCommand('copy');};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(field.value).catch(fallback);else fallback();}return;}
@@ -353,6 +428,6 @@
   if(a==='import'){if(s&&p)chooseResult(s,p);return;}if(a==='view'){const c=s&&p&&chosenClip(s,p.id);if(c){modal('Kết quả Motion Studio · bản '+c.version,'<video controls playsinline style="width:100%;max-height:65vh" src="'+esc(mediaUrl(c.asset))+'"></video><p>Rà mặt, trang phục, sản phẩm, tay và chuyển động trước khi ghép.</p>','<button id="msAcceptResult" class="primary">Đã xem · dùng bản này</button>');document.querySelector('#msAcceptResult').onclick=async()=>{try{if(working||sceneBy(s.id)!==s||chosenClip(s,p.id)!==c)throw Error('Cảnh hoặc phiên bản đang xem đã đổi.');const status=resultState(s,clipParts(s).find(part=>part.id===p.id),c);if(status.state!=='ready')throw Error(status.why);c.reviewDecision={status:'accepted',at:Date.now()};s.chosen[p.id]=c.id;s.receivedClipIds=[...new Set([...(s.receivedClipIds||[]),c.id])];await storeProject();closeModal();render();}catch(e){toast(e.message);}};}return;}
   run(async id=>{if(a==='approve'){await references();guard(id);state().approvedInput=kitInput();await storeProject();return;}if(a==='kit-use'){const image=state().kit.find(i=>i.id===b.dataset.id);if(!image)return;if(!image.approved&&image.input!==originalReferenceInput())throw Error('Ảnh bộ cũ; tham khảo đã đổi.');image.approved=!image.approved;state().approvedInput=null;await storeProject();return;}if(a==='kit-create')return makeKit(angle,id);if(a==='kit-receive'){for(const job of state().kitJobs.filter(j=>!['imported','abandoned','not_submitted'].includes(j.state)))await receiveKit(job,id);return;}if(a==='clear'){await request('clear',{room_id:id});guard(id);state().source=null;for(const r of Object.values(state().rows)){delete r.clip;delete r.preparedInput;}await storeProject();toast('Đã dọn clip tạm; giữ nguồn, tham khảo và kết quả đã nhập.');return;}if(!s||!p)throw Error('Không tìm thấy cảnh.');if(a==='prepare')return showHandoff(s,p,id);if(a==='write')return writePrompt(s,p,id);if(a==='receive-prompt')return receivePrompt(s,p,id);});
  });
- const timer=setInterval(()=>{const api=window.SceneForgeWorkflow;if(!api?.openRoom)return;clearInterval(timer);const open=api.openRoom;api.openRoom=async data=>{if(working)throw Error('Đợi Motion Studio hoàn tất thao tác hiện tại.');const result=await open(data);document.body.classList.toggle('motionStudio',isMotion());return result;};const flush=api.flushRoom;api.flushRoom=async(...args)=>{if(working)throw Error('Đợi thao tác Motion Studio trước khi đổi phòng.');return flush(...args);};},25);
- window.SFMotionStudio={isMotion,state,signature,references,prepare,kitInput,defaultPrompt,ensurePrompt,referencePlan,effectivePrompt,readFlow,createFlow,showDetail,clipState,rows,focusNode,openFlow,compactDraft,measurementSummary,working:()=>working};
+ const timer=setInterval(()=>{const api=window.SceneForgeWorkflow;if(!api?.openRoom)return;clearInterval(timer);const open=api.openRoom;api.openRoom=async data=>{if(working)throw Error('Đợi Motion Studio hoàn tất thao tác hiện tại.');const result=await open(data);document.body.classList.toggle('motionStudio',isMotion());return result;};const flush=api.flushRoom;api.flushRoom=async(...args)=>{if(motionBatch)motionBatch.cancelled=true;if(working)throw Error('Đợi thao tác Motion Studio trước khi đổi phòng.');return flush(...args);};},25);
+ window.SFMotionStudio={isMotion,state,signature,references,prepare,kitInput,defaultPrompt,refreshNodeFlow,createMissing,approveCompleted,queueCandidates,nodeState,batch:()=>motionBatch,ensurePrompt,referencePlan,effectivePrompt,readFlow,createFlow,showDetail,clipState,rows,focusNode,openFlow,compactDraft,measurementSummary,working:()=>working};
 })();

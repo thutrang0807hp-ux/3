@@ -43,7 +43,7 @@ async def main():
  with tempfile.TemporaryDirectory()as folder,ExitStack()as stack:
   root=Path(folder);repo=root/'runtime';repo.mkdir();(repo/'python.exe').touch();(repo/'fixture.py').write_text(FIXTURE);(repo/'mode').write_text('success')
   import subprocess
-  source=root/'source.mp4';subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=blue:s=180x320:d=4','-c:v','libx264','-pix_fmt','yuv420p',str(source)],check=True)
+  source=root/'source.mp4';subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=blue:s=180x320:d=20','-c:v','libx264','-pix_fmt','yuv420p',str(source)],check=True)
   vault=SimpleNamespace(secret=lambda key:None,set_secret=lambda *a:None)
   f=SimpleFlow(root,vault,RequestLedger(root));f.cli_driver_enabled=True;f.native_pipeline_enabled=True
   binding={'email':'selected@example.com','account_id':'account','profile_key':None}
@@ -61,7 +61,9 @@ async def main():
   html=(ROOT/'workflow.html').read_text().replace('<script id="frame-studio-node">','<script>if(!project)project=blankProject();</script><script id="frame-studio-node">')
   png=io.BytesIO();Image.new('RGB',(180,320),'#456a55').save(png,'PNG');uri='data:image/png;base64,'+base64.b64encode(png.getvalue()).decode();posted=[];errors=[]
   async with async_playwright()as pw:
-   browser=await pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=await browser.new_page();page.on('dialog',lambda d:d.accept());page.on('pageerror',lambda e:errors.append(str(e)))
+   browser=await pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=await browser.new_page();dialogs=[]
+   async def accept_dialog(d):dialogs.append(d.message);await d.accept()
+   page.on('dialog',accept_dialog);page.on('pageerror',lambda e:errors.append(str(e)))
    async def route(r):
     url=r.request.url
     if '/local-api/'in url:
@@ -85,7 +87,7 @@ async def main():
    await page.route('**/*',route);await page.goto('http://127.0.0.1/workflow.html?mode=reference');await page.wait_for_function('SFMotionStudio&&project')
    await page.evaluate('''async ({image,video})=>{
     storeProject=async()=>{};save=()=>{};SFProviderReceipts.persistIntent=async()=>{};
-    project=blankProject();project.id='room';project.workflowVariant='motion';project.source={asset:'source',duration:4,name:'source.mp4'};
+    project=blankProject();project.id='room';project.workflowVariant='motion';project.source={asset:'source',duration:20,name:'source.mp4'};
     assets.set('source',new File([Uint8Array.from(atob(video),c=>c.charCodeAt(0))],'source.mp4',{type:'video/mp4'}));
     project.refs.person={images:[{id:'person',image}],description:'Người'};
     project.script=[{id:'line',start:0,end:4,newText:'Lời mới cho sản phẩm của tôi.',original:'ORIGINAL SAMPLE WORDS'}];
@@ -123,9 +125,34 @@ async def main():
    try:engine.owned(rid,'another-room')
    except HTTPException as error:assert error.status_code==404
    else:raise AssertionError('wrong room read accepted')
+   await f.review(third['request_id'],{'confirm_no_result':True})
+   (repo/'mode').write_text('success')
+   await page.evaluate('''()=>{closeModal();for(let i=1;i<=2;i++){project.scenes.push(sceneRecord(i*4,i*4+4,i,[project.scenes[0].thumbs[0]]));project.script.push({id:'line'+i,start:i*4,end:i*4+4,newText:'Lời mới cho sản phẩm của tôi.'});}render();SFMotionStudio.focusNode('node-motion-clips');view.x+=100;applyView();}''')
+   await page.evaluate('SFMotionStudio.refreshNodeFlow()')
+   await expect(page.locator('[data-ms=create-missing]')).to_be_enabled()
+   await page.locator('[data-ms=create-missing]').click()
+   await page.wait_for_function('project.scenes.length===3&&project.scenes.every(s=>s.clips.length===1)&&!SFMotionStudio.batch()',timeout=30000)
+   assert (repo/'calls').read_text().splitlines().count('edit')==5
+   assert await page.evaluate('SFMotionStudio.state().lastBatch.done')==2
+   assert await page.evaluate('readyCount()')==0
+   await page.locator('[data-ms=approve-completed]').click()
+   await page.wait_for_function('readyCount()===3')
+   (repo/'mode').write_text('wait')
+   await page.evaluate('''()=>{for(let i=3;i<=4;i++){project.scenes.push(sceneRecord(i*4,i*4+4,i,[project.scenes[0].thumbs[0]]));project.script.push({id:'line'+i,start:i*4,end:i*4+4,newText:'Lời mới cho sản phẩm của tôi.'});}render();}''')
+   await page.evaluate('SFMotionStudio.refreshNodeFlow()')
+   await page.locator('[data-ms=create-missing]').click()
+   await page.wait_for_function('SFMotionStudio.batch()?.sent===1',timeout=15000)
+   await page.locator('[data-ms=batch-cancel]').click()
+   await page.wait_for_function('!SFMotionStudio.batch()',timeout=10000)
+   for _ in range(100):
+    if (repo/'calls').read_text().splitlines().count('edit')==6:break
+    await asyncio.sleep(.03)
+   assert (repo/'calls').read_text().splitlines().count('edit')==6
+   await f.stop('finish queue fixture')
    script_check=await page.evaluate('''()=>{const s=project.scenes[0],p=clipParts(s)[0],before=SFMotionStudio.signature(s,p);project.script[0].newText='Kịch bản mới đã áp dụng.';const prompt=makePrompt(s,p);scriptDialog();return {changed:before!==SFMotionStudio.signature(s,p),full:prompt.includes('Kịch bản mới đã áp dụng.'),original:prompt.includes('ORIGINAL SAMPLE WORDS'),clips:s.clips.length};}''')
    assert script_check=={'changed':True,'full':True,'original':False,'clips':1},script_check
+   assert len(dialogs)==3,dialogs
    f.restore.assert_not_called();assert not errors,errors
    await browser.close()
- print('PASS real Motion Create -> source clip+role images+new script -> shared account/ledger -> video edit CLI -> real MP4/ffprobe -> auto import, not approval; duplicate/wrong scene blocked; no-charge failure releases new request')
+ print('PASS real Motion Create -> source clip+role images+new script -> shared account/ledger -> video edit CLI -> real MP4/ffprobe -> auto import, not approval; duplicate/wrong scene blocked; no-charge failure releases new request; bulk skip/create/approve and cancel future sends')
 asyncio.run(main())
