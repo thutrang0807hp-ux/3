@@ -23,6 +23,12 @@ with sync_playwright()as pw:
  prompt=page.locator('#msEn').input_value()
  assert 'Edit the attached source-clip.mp4' in prompt and 'Rotate gently'in prompt and 'Lời mới đúng sản phẩm.'in prompt and 'OLD_SAMPLE_SPEECH'not in prompt
  assert len(prompt)>1000
+ assert page.locator('.msSceneReferences img[src]').count()==0
+ page.locator('.msSceneReferences summary').click()
+ expect(page.locator('.msSceneReferences img').first).to_have_attribute('src',page.evaluate('project.refs.person.images[0].image'))
+ page.locator('[data-ms-reference="0"]').click();expect(page.locator('.msReferenceViewer')).to_be_visible()
+ page.locator('.msReferenceViewer button').click();assert page.locator('#msEn').input_value()==prompt
+ page.locator('.msSceneReferences summary').click()
  page.locator('[data-ms=copy-prompt]').click();assert page.evaluate('navigator.clipboard.readText()')==prompt
  for label in ['Chép prompt','Local viết lại','Về prompt đã dùng','✓ Duyệt clip','Tạo 1 video trên Flow','Đọc lại trạng thái','Kiểm tra clip cũ','Tải báo cáo JSON','Xem lịch sử']:
   expect(page.get_by_role('button',name=label,exact=True)).to_be_visible()

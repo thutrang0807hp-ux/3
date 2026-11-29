@@ -1,4 +1,4 @@
-"""Preserve shipped .210 payload; use direct scene references without frame approval in .211.
+"""Preserve shipped .211 payload; add lazy per-scene reference preview in .212.
 The .206 release did not commit its source changes. Never rebuild it from stale files.
 Requires dnfile, build-time only. Does not run either Windows executable.
 """
@@ -6,17 +6,17 @@ import hashlib,io,json,struct,zipfile
 from pathlib import Path
 import dnfile
 ROOT=Path(__file__).resolve().parents[3]
-VERSION='2026.11.30.46211'
-NAME='SceneForge-Update-20261130-v46.211-Motion-Direct-References.exe'
+VERSION='2026.11.30.46212'
+NAME='SceneForge-Update-20261130-v46.212-Motion-Reference-Preview.exe'
 def sha(data):return hashlib.sha256(data).hexdigest()
 def align(value,boundary):return (value+boundary-1)//boundary*boundary
 
 def main():
- baseline=ROOT/'downloads/v46.210/SceneForge-Update-20261130-v46.210-Motion-Video-Node.exe'
+ baseline=ROOT/'downloads/v46.211/SceneForge-Update-20261130-v46.211-Motion-Direct-References.exe'
  base=baseline.read_bytes();assert sha(base)==baseline.with_suffix('.exe.sha256').read_text().split()[0]
  basepe=dnfile.dnPE(data=base)
  archive=zipfile.ZipFile(io.BytesIO(next(r.data for r in basepe.net.resources if r.name=='SceneForgePatch.zip')))
- manifest=json.loads(archive.read('patch-manifest.json'));assert manifest['version']=='2026.11.30.46210'
+ manifest=json.loads(archive.read('patch-manifest.json'));assert manifest['version']=='2026.11.30.46211'
  entries={item.filename:archive.read(item) for item in archive.infolist()}
  for item in manifest['files']:
   data=entries['files/'+item['path']];assert len(data)==item['bytes'] and sha(data)==item['sha256']
@@ -31,9 +31,9 @@ def main():
   else:assert entries['files/'+item['path']]==archive.read('files/'+item['path'])
  entries['patch-manifest.json']=json.dumps(manifest,ensure_ascii=False,indent=2).encode()
  installer=archive.read('apply_update.ps1').decode('utf-8-sig')
- installer=installer.replace('.210','.211')
+ installer=installer.replace('.211','.212')
  start=installer.index('$label.Text=');end=installer.index(';$label.SetBounds',start)
- installer=installer[:start]+'$label.Text="Cập nhật gộp .62 → .211: Motion gửi clip nguồn theo cảnh + ảnh tham chiếu trực tiếp + prompt.`r`nBỏ chốt duyệt bộ ảnh. Giữ backend Flow và bước duyệt video kết quả."'+installer[end:]
+ installer=installer[:start]+'$label.Text="Cập nhật gộp .62 → .212: Xem ảnh tham chiếu theo cảnh trong video Motion.`r`nThu nhỏ, xem lớn và mã R1… theo thứ tự gửi Flow. Giữ prompt và đường tạo video .211."'+installer[end:]
  entries['apply_update.ps1']=b'\xef\xbb\xbf'+installer.encode()
  buffer=io.BytesIO()
  with zipfile.ZipFile(buffer,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as out:
@@ -62,8 +62,8 @@ def main():
  with zipfile.ZipFile(io.BytesIO(embedded))as check:
   assert check.testzip() is None
   for item in manifest['files']:assert sha(check.read('files/'+item['path']))==item['sha256']
- output=ROOT/'downloads/v46.211';output.mkdir(exist_ok=True);exe=output/NAME
- report={'version':VERSION,'file':NAME,'bytes':len(data),'sha256':sha(data),'baseline_version':'2026.11.30.46210','baseline_sha256':sha(base),'changed_files':[target], 'other_baseline_files_preserved':True,'embedded_files_verified':True,'launcher_code_unchanged':True,'minimum_patch':manifest['minimum_patch'],'files':manifest['files'],'direct_scene_references':True,'frame_approval_required':False,'legacy_kit_not_used':True,'live_flow_edit_tested':False,'same_sample_outer_node_controls':True,'five_compact_columns':True,'explicit_bulk_approval':True,'sequential_missing_clip_queue':True,'cancel_future_sends':True,'same_sample_inspector_css_and_controls':True,'full_default_prompt_on_open':True,'manual_edited_prompt_exact':True,'automatic_edit_backend_preserved':True,'windows_installer_tested':False}
+ output=ROOT/'downloads/v46.212';output.mkdir(exist_ok=True);exe=output/NAME
+ report={'version':VERSION,'file':NAME,'bytes':len(data),'sha256':sha(data),'baseline_version':'2026.11.30.46211','baseline_sha256':sha(base),'changed_files':[target], 'other_baseline_files_preserved':True,'embedded_files_verified':True,'launcher_code_unchanged':True,'minimum_patch':manifest['minimum_patch'],'files':manifest['files'],'lazy_reference_preview':True,'direct_scene_references':True,'frame_approval_required':False,'legacy_kit_not_used':True,'live_flow_edit_tested':False,'same_sample_outer_node_controls':True,'five_compact_columns':True,'explicit_bulk_approval':True,'sequential_missing_clip_queue':True,'cancel_future_sends':True,'same_sample_inspector_css_and_controls':True,'full_default_prompt_on_open':True,'manual_edited_prompt_exact':True,'automatic_edit_backend_preserved':True,'windows_installer_tested':False}
  if exe.exists():assert exe.read_bytes()==bytes(data),'Do not overwrite a published release with different bytes'
  exe.write_bytes(data);exe.with_suffix('.exe.sha256').write_text(report['sha256']+'  '+NAME+'\n')
  (output/'patch-build.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items()if k!='files'}))

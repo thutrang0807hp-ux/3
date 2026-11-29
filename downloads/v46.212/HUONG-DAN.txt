@@ -1,0 +1,10 @@
+SceneForge .212 — Xem ảnh tham chiếu từng cảnh Motion
+
+Thoát hẳn SceneForge rồi cài bộ cập nhật vào đúng thư mục ứng dụng.
+Mở một cảnh trong node Video Motion → mở mục “Ảnh tham chiếu của cảnh này”.
+Xem các nhóm Người, Trang phục, Sản phẩm, Bối cảnh; nhãn dùng chung/ảnh riêng/giữ nguyên và số ảnh.
+R1, R2… trùng thứ tự ảnh của lượt tạo mới. Bấm ảnh thu nhỏ để xem lớn; Đóng hoặc Esc để trở lại.
+Mục này chỉ xem. Đổi ảnh tại node Ảnh tham chiếu. Không thay prompt, không gọi AI hoặc tự gửi Flow khi xem.
+Ảnh thu nhỏ chỉ được gắn nguồn khi mở mục. Không sao chép ảnh vào dữ liệu dự án.
+Bản này giữ nguyên prompt, đường tài khoản/gửi/nhận Flow và duyệt kết quả của .211.
+Đã kiểm thử Chromium: mở mục, xem lớn, đóng, giữ prompt, điều hướng cảnh và lưới video. Chưa kiểm thử installer Windows hoặc Flow thật.
