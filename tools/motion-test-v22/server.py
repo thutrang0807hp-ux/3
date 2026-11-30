@@ -53,10 +53,12 @@ class Bridge:
   if len(found)!=1:raise ValueError('Không tìm thấy duy nhất một SceneForge đang chạy. Mở app hoặc nhập URL companion thủ công.')
   return 'http://127.0.0.1:'+str(found[0])
 
+class RunCancelled(Exception):pass
+
 class Lab:
  def __init__(self,root=DATA):
   self.root=Path(root);(self.root/'assets').mkdir(parents=True,exist_ok=True);(self.root/'runs').mkdir(exist_ok=True)
-  self.bridge=Bridge();self.lock=threading.RLock();self.active=None
+  self.bridge=Bridge();self.lock=threading.RLock();self.active=None;self.cancellations={};self.running_rows={}
  def asset(self,key):
   if not ID.fullmatch(str(key)):raise ValueError('Sai mã tệp.')
   meta=json.loads((self.root/'assets'/key/'meta.json').read_text());return meta,self.root/'assets'/key/'file'
@@ -108,32 +110,76 @@ class Lab:
    if status.get('unresolved'):raise ValueError('Lượt cũ chưa rõ đang khóa hàng đợi. Chọn Tạo lượt mới bên dưới để xác nhận tiếp tục và giữ lịch sử cũ.')
    key=str(uuid.uuid4());(self.root/'runs'/key).mkdir()
    row=dict(id=key,request_id='flow-'+str(uuid.uuid4()),room_id='motion-test-'+key,created=time.time(),motion_mode='agent',allow_duration_mismatch=True,confirm_upload_terms=body.get('confirm_upload_terms')is True,state='preparing',message='Đang tải/cắt đoạn nguồn; chưa gửi tạo Flow.',source=source,start=start,end=end,references=plan,prompt=prompt,analysis_prompt=analysis_prompt,mode=body['mode'],model=body['model'],account={k:v for k,v in selection.items()if k!='token'},settings={'resolution':'720p','aspect':'theo clip nguồn'},rating={},elapsed=0)
-   self.save(row);self.active=key
+   self.save(row);self.active=key;self.cancellations[key]=threading.Event();self.running_rows[key]=row
    threading.Thread(target=self.execute,args=(row,selection['token']),daemon=True).start();return row
+ def control_stop(self,row):
+  # Independent connection: a slow upload/poll must not hold stop behind Bridge.lock.
+  control=Bridge();control.connect(self.bridge.url)
+  return control.call('/local-api/motion-studio/stop',{'request_id':row['request_id'],'room_id':row['room_id']})
+ def stop(self,key):
+  with self.lock:
+   row=self.running_rows.get(key)or self.get(key)
+   if row['state']in ('done','failed','unknown','missing','cancelled'):return row
+   flag=self.cancellations.get(key)
+   if not flag:raise ValueError('Lượt không chạy trong phiên này; đọc lại trạng thái trước.')
+   flag.set();row['cancel_requested']=True;row['message']='Đang dừng lượt; không gửi thêm thao tác tạo.';self.save(row)
+   dispatched=row.get('job_dispatched',False)
+  if dispatched:
+   try:
+    record=self.control_stop(row)
+    with self.lock:row['stop_record']=record;self.save(row)
+   except Exception as e:
+    # A job POST may not have arrived yet. The worker checks the flag again
+    # immediately after its POST returns, and will send stop then.
+    with self.lock:row['stop_error']=str(e);self.save(row)
+  return self.get(key)
+ def check_cancelled(self,row):
+  if self.cancellations[row['id']].is_set():raise RunCancelled()
+ def finish_cancel(self,row,submitted):
+  if submitted:
+   try:
+    record=row.get('stop_record')or self.control_stop(row);self.apply(row,record)
+    if row['state']not in ('done','failed','unknown','missing','cancelled'):
+     row.update(state='unknown',message='Đã yêu cầu dừng trong app; chưa xác minh kết quả trên Flow. Không tự gửi lại.')
+   except Exception as e:row.update(state='unknown',message='Đã yêu cầu dừng; chưa xác minh được trạng thái Flow: '+str(e))
+  else:row.update(state='cancelled',message='Đã hủy trước khi gửi lệnh tạo video.')
+  row['elapsed']=round(time.time()-row['created'],1);self.save(row)
  def execute(self,row,token):
   import base64
   submitted=False
   try:
+   self.check_cancelled(row)
    _,source=self.asset(row['source']['id'])
    info=self.bridge.call('/local-api/motion-studio/sources',source.read_bytes(),{'Content-Type':row['source']['mime'],'X-Motion-Room':row['room_id']})
+   self.check_cancelled(row)
    clip=self.bridge.call('/local-api/motion-studio/clips',{'source_id':info['id'],'room_id':row['room_id'],'scene_id':'test','part_id':'a','start':row['start'],'end':row['end']})
+   self.check_cancelled(row)
    row['clip']=clip
    raw=self.bridge.call('/local-api/motion-studio/clips/'+clip['id']+'?room_id='+row['room_id'],binary=True)
    (self.root/'runs'/row['id']/'source.mp4').write_bytes(raw)
+   self.check_cancelled(row)
    refs=[]
    for ref in row['references']:
     meta,file=self.asset(ref['asset']);refs.append({'role':ref['role'],'mime_type':meta['mime'],'data':base64.b64encode(file.read_bytes()).decode()})
-   row.update(state='submitting',message='Đang gửi clip + ảnh theo vai trò + prompt. Không tự gửi lại.');self.save(row);submitted=True
+   with self.lock:
+    self.check_cancelled(row)
+    row.update(state='submitting',message='Đang gửi clip + ảnh theo vai trò + prompt. Không tự gửi lại.',job_dispatched=True);self.save(row);submitted=True
    record=self.bridge.call('/local-api/motion-studio/jobs',{'request_id':row['request_id'],'room_id':row['room_id'],'scene_id':'test','part':'a','clip_id':clip['id'],'prompt':row['prompt'],'analysis_prompt':row.get('analysis_prompt',''),'references':refs,'model':row['model'],'motion_mode':'agent','allow_duration_mismatch':True,'confirm_upload_terms':row.get('confirm_upload_terms',False),'confirm_send':True,'selection_token':token})
+   self.check_cancelled(row)
    self.apply(row,record)
    for _ in range(400):
-    if row['state']in ('done','failed','unknown','missing'):break
-    time.sleep(3);self.refresh(row)
+    if row['state']in ('done','failed','unknown','missing','cancelled'):break
+    if self.cancellations[row['id']].wait(3):raise RunCancelled()
+    self.refresh(row)
    else:row.update(state='unknown',message='Hết thời gian theo dõi. Chỉ đọc lại trạng thái, không tự gửi tạo lại.');self.save(row)
+  except RunCancelled:self.finish_cancel(row,submitted)
   except Exception as e:
+   if self.cancellations[row['id']].is_set():self.finish_cancel(row,submitted);return
    row.update(state='unknown'if submitted else'failed',message=str(e),elapsed=round(time.time()-row['created'],1));self.save(row)
   finally:
-   with self.lock:self.active=None
+   with self.lock:
+    if self.active==row['id']:self.active=None
+    self.cancellations.pop(row['id'],None);self.running_rows.pop(row['id'],None)
  def apply(self,row,record):
   row['rating']=self.get(row['id']).get('rating',{})
   row.update(state=record.get('state','unknown'),message=record.get('message')or record.get('phase')or'Đang chờ Flow',record=record,elapsed=round(time.time()-row['created'],1))
@@ -150,6 +196,7 @@ class Lab:
    row['result_mime']=result.get('mime_type','video/mp4');row['message']='Đã nhận video. So sánh với đoạn nguồn bên cạnh.';row['result_sha256']=hashlib.sha256(raw).hexdigest()
   self.save(row)
  def refresh(self,row):
+  if row['state']=='cancelled':return row
   record=self.bridge.call('/local-api/motion-studio/jobs/'+row['request_id']+'?room_id='+row['room_id']);self.apply(row,record);return row
 
 def serve(lab,port=0,open_browser=True):
@@ -202,9 +249,10 @@ def serve(lab,port=0,open_browser=True):
      if lab.active:raise ValueError('Đang thử nghiệm; không đổi tài khoản.')
      return self.respond(lab.bridge.call('/local-api/accounts/use',{'id':body['id']}))
     if path=='/api/runs':return self.respond(lab.create(body),201)
-    match=re.fullmatch(r'/api/runs/([a-f0-9-]{36})/(refresh|rating)',path)
+    match=re.fullmatch(r'/api/runs/([a-f0-9-]{36})/(refresh|rating|stop)',path)
     if match:
      row=lab.get(match[1])
+     if match[2]=='stop':return self.respond(lab.stop(row['id']))
      if match[2]=='refresh':
       if lab.active==row['id']:return self.respond(row)
       row=lab.refresh(row)
@@ -223,9 +271,9 @@ if __name__=='__main__':
  lab=Lab()
  # Restart never resends an interrupted operation. History can be read/refreshed explicitly.
  for row in lab.history():
-  if row['state']not in ('done','failed','unknown','missing'):
+  if row['state']not in ('done','failed','unknown','missing','cancelled'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.8 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.9 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()

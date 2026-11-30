@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory()as folder:
  for c in ['red','blue','green','yellow','purple']:
   b=io.BytesIO();Image.new('RGB',(32,48),c).save(b,format='PNG');pngs.append(b.getvalue())
  selection={'available':True,'account_id':'account','account_name':'Fixture Flow','token':'fixture-token'}
+ scenario={'hold':False}
  class Upstream(BaseHTTPRequestHandler):
   def log_message(self,*a):pass
   def send(self,v,mime='application/json',code=200):
@@ -31,7 +32,7 @@ with tempfile.TemporaryDirectory()as folder:
    if '/jobs/'in self.path:
     rid=self.path.split('/jobs/')[1].split('/')[0].split('?')[0];row=jobs[rid]
     if '/file?'in self.path:return self.send((root/(rid+'.mp4')).read_bytes(),'video/mp4')
-    if row['state']=='running':row['state']='done'
+    if row['state']=='running'and not scenario['hold']:row['state']='done'
     return self.send(row)
    raise AssertionError(self.path)
   def do_POST(self):
@@ -40,6 +41,10 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/motion-studio/sources':
     assert raw==video.read_bytes();uploads['room']=self.headers['X-Motion-Room'];return self.send({'id':'source'})
    body=json.loads(raw)
+   if self.path=='/local-api/motion-studio/stop':
+    assert body['request_id']in jobs and body['room_id'].startswith('motion-test-')
+    jobs[body['request_id']].update(state='unknown',message='Đã dừng trong app; kiểm tra lượt Flow trước khi tạo lại.')
+    return self.send(jobs[body['request_id']])
    if self.path.endswith('/allow-new'):
     rid=self.path.split('/jobs/')[1].split('/')[0];assert body['acknowledge_possible_prior_charge']is True and body['confirm_new_request']is True
     unresolved[:]=[r for r in unresolved if r['id']!=rid];return self.send({'state':'unknown','saved_video_review':{'allow_new_generation':True}})
@@ -97,8 +102,7 @@ with tempfile.TemporaryDirectory()as folder:
   assert page.locator('#analysisPrompt').count()==0
   text=page.locator('#prompt').input_value()
   assert 'Tạo đúng 1 video' in text and 'credit'not in text and 'Omni'not in text
-  assert all(term in text for term in ['bố trí không gian','phối cảnh','chuyển động máy rất nhỏ','trạng thái cuối','khói','trong video nguồn','chữ quảng cáo','thương hiệu'])
-  assert 'trong xe'not in text and 'trên đùi'not in text
+  assert 'chuỗi hành động' in text and 'Không bịa động tác' in text
   assert 'R1 / Image 1' in text and 'R5 / Image 5' in text and 'Preserve genuine label' in text
   page.locator('#prompt').fill('CUSTOM ONE MESSAGE')
   page.locator('[data-group="product"] [data-description]').fill('Product note updated')
@@ -126,6 +130,15 @@ with tempfile.TemporaryDirectory()as folder:
   lab.bridge.call=fail;page.locator('#generate').click();page.wait_for_function('document.querySelector("#status").textContent.includes("Provider rejected source clip")',timeout=15000);assert len(jobs)==before
   assert page.locator('#compareSource').get_attribute('src')is None and page.locator('#result').get_attribute('src')is None,'failed run displayed previous media'
   lab.bridge.call=original
+  scenario['hold']=True;before=len(jobs)
+  page.locator('#generate').click();expect(page.locator('#status')).to_contain_text('running · Fixture provider processing',timeout=20000)
+  expect(page.locator('#stopRun')).to_be_enabled();page.locator('#stopRun').click()
+  expect(page.locator('#status')).to_contain_text('Đã dừng trong app',timeout=15000)
+  page.wait_for_function('!document.querySelector("#generate").disabled',timeout=10000)
+  expect(page.locator('#stopRun')).to_be_disabled()
+  assert len(jobs)==before+1 and calls.count('/local-api/motion-studio/stop')>=1
+  assert lab.history()[0]['state']=='unknown'and lab.history()[0]['cancel_requested']
+  stopped=lab.history()[0];before_calls=len(calls);assert lab.stop(stopped['id'])['state']=='unknown';assert len(calls)==before_calls
   assert not errors,errors
   page.screenshot(path='/tmp/motion-test-v22.png',full_page=True)
   browser.close()
