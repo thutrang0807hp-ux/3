@@ -87,6 +87,8 @@ with tempfile.TemporaryDirectory()as folder:
   page.locator('#mode').select_option('Motion2');expect(page.locator('#analysisPrompt')).to_be_visible()
   assert 'Chỉ phân tích' in page.locator('#analysisPrompt').input_value()
   assert 'Tạo đúng 1 video mới' in page.locator('#prompt').input_value()
+  assert 'Đầu ra có thể dài hơn nguồn'not in page.locator('#prompt').input_value()
+  assert 'Omni 1.2 Flash'in page.locator('#prompt').input_value()and '12 credit'in page.locator('#prompt').input_value()
   page.locator('#analysisPrompt').fill('CUSTOM ANALYSIS ONLY')
   page.locator('[data-group="product"] [data-description]').fill('Product note updated')
   assert page.locator('#analysisPrompt').input_value()=='CUSTOM ANALYSIS ONLY'

@@ -1,11 +1,11 @@
-# Motion Studio Test V2.4 — Hai prompt
+# Motion Studio Test V2.4.1 — Prompt thử lại
 
 Công cụ thử nghiệm độc lập với dự án/pipeline chính. Dùng companion **.219 trở lên** và tài khoản Flow hiện có. Không cài model, không gọi Gemini để viết prompt.
 
 ## Chạy
 
 1. Thoát SceneForge và bản test cũ, cài companion .219 vào thư mục SceneForge hiện dùng.
-2. Mở lại SceneForge, chạy `SceneForge-Motion-Test-V2.4-Two-Prompts.exe`. Nếu hỏi thư mục, chọn nơi có SceneForge.exe và runtime/python.exe. EXE test chỉ mượn runtime, không tự sửa app.
+2. Mở lại SceneForge, chạy `SceneForge-Motion-Test-V2.4.1-Prompt-Retry.exe`. Nếu hỏi thư mục, chọn nơi có SceneForge.exe và runtime/python.exe. EXE test chỉ mượn runtime, không tự sửa app.
 3. Kết nối/Tự tìm companion, dùng tài khoản Flow đang chọn; không cần đăng nhập lại nếu phiên còn hợp lệ.
 4. Chọn video, mốc đầu/cuối, ảnh theo vai trò. Chế độ mặc định Motion · 2 tin nhắn hiển thị hai prompt ngắn, sửa được. V1/V2.2/Custom cũ giữ để đối chiếu một tin nhắn.
 5. Bấm tạo, xác nhận đúng một video có thể tốn credit. Công cụ gắn clip + ảnh một lần, bật Agent, gửi tin 1 phân tích; chờ xong rồi gửi tin 2 trong cùng cuộc trò chuyện, phê duyệt **Approve** cho một video, theo dõi và tải MP4.
@@ -55,3 +55,11 @@ Lịch sử giữ nguyên văn hai prompt và phần trả lời phân tích. Ba
 Thanh tiến độ gồm 6 bước: chuẩn bị → upload/gắn → phân tích → gửi tạo → Flow xử lý → tải/kiểm tra. Có thời gian đã chờ và tuổi của lần đọc trạng thái gần nhất. Đây là bước của app, không phải % GPU/render Flow; không đọc được trạng thái sẽ hiện rõ sau 10 giây.
 
 Kiểm thử mới xác minh hai tin cùng chat, không upload lại, không Approve ở tin 1, chỉ một Approve ở tin 2, lưu phân tích và vẫn tải MP4 qua SDK. Giao diện kiểm tra prompt sửa tay và tiến độ hoàn tất. Chưa có thử nghiệm chất lượng video thực tế với prompt mới; không khẳng định bám hành động tốt hơn.
+
+## Bản prompt thử lại 2.4.1
+
+Chỉ thay prompt mặc định của Motion · 2 tin nhắn. Bỏ câu cho phép đầu ra dài hơn nguồn. Nêu rõ Omni 1.2 Flash, giữ cấu hình đang chọn, không tự tăng chất lượng/thời lượng. Prompt yêu cầu chỉ báo lại nếu cần vượt 12 credit. Đây là chỉ dẫn cho Agent, **không phải trần credit cưỡng chế trong SDK**; chưa xác minh mức giá thực tế sau thay đổi.
+
+Giữ companion .219; không cần cài cập nhật app. Đóng test cũ rồi mở EXE 2.4.1. Prompt sửa tay và các chế độ V1/V2.2/Custom không bị tự ghi đè. Để thử khung mới, dùng chế độ mặc định Motion · 2 tin nhắn hoặc Tạo lại prompt mặc định.
+
+Upload, mapping, hai lượt Agent, phê duyệt, nhận video, thanh tiến độ và lịch sử giữ nguyên. Backend vẫn nhận file đầu ra khác thời lượng nguồn theo chính sách trước đó; thay đổi này bỏ lời yêu cầu kéo dài trong prompt, không tự cắt kết quả. Chưa kiểm thử tạo/giá/video thực tế trên Flow.
