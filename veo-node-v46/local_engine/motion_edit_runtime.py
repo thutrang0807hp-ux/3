@@ -1,4 +1,4 @@
-"""Isolated original GFlow video-edit runtime; never upgrades the sample-video SDK."""
+"""Isolated GFlow video-edit runtime with a scoped human upload-dialog wait overlay."""
 import hashlib,json,os,shutil,tempfile,threading,zipfile
 from pathlib import Path,PurePosixPath
 _LOCK=threading.Lock()
@@ -8,8 +8,10 @@ def runtime(data):
  metadata=json.loads((vendor/'motion-edit/source.json').read_text())
  wheel=vendor/'motion-edit'/metadata['wheel']
  if hashlib.sha256(wheel.read_bytes()).hexdigest()!=metadata['sha256']:raise RuntimeError('Runtime Motion Studio sai checksum; chưa gửi Flow.')
+ helper=Path(__file__).with_name('motion_upload_wait.py').read_bytes()
+ metadata={**metadata,'upload_wait_patch':hashlib.sha256(helper).hexdigest()}
  base=ensure_runtime(data,archive=vendor/'gflow-original.zip').parent
- target=Path(data)/'flow-edit-engine'/metadata['sha256'][:16]
+ target=Path(data)/'flow-edit-engine'/(metadata['sha256'][:16]+'-upload-'+metadata['upload_wait_patch'][:10])
  with _LOCK:
   stamp=target/'motion-runtime.json'
   if stamp.is_file() and json.loads(stamp.read_text())==metadata and (target/'python.exe').is_file():return target
@@ -27,6 +29,12 @@ def runtime(data):
      path=site.joinpath(*name.parts)
      if item.is_dir():path.mkdir(parents=True,exist_ok=True)
      else:path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(bundle.read(item))
+   common=site/'gflow_cli/api/transports/_mc_common.py'
+   code=common.read_text(encoding='utf8')
+   old='answer = await asyncio.wait_for(reply, timeout=timeout_s)'
+   if code.count(old)!=1:raise RuntimeError('SDK upload không khớp bản đã kiểm tra; chưa gửi Flow.')
+   code=code.replace(old,'from gflow_cli._sceneforge_upload_wait import wait_for_upload\n            answer = await wait_for_upload(page, reply, timeout_s, dialogs_before, lambda: sent, noun)')
+   common.write_text(code,encoding='utf8');(site/'gflow_cli/_sceneforge_upload_wait.py').write_bytes(helper)
    (stage/'motion-runtime.json').write_text(json.dumps(metadata))
    if target.exists():raise RuntimeError('Runtime Motion Studio chưa hoàn tất; giữ nguyên để kiểm tra.')
    os.replace(stage,target)

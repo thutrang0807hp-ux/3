@@ -1,0 +1,69 @@
+"""Scoped Motion SDK overlay: wait or explicitly confirm narrowly recognized upload-rights dialogs.
+Copied into the private SDK runtime as gflow_cli._sceneforge_upload_wait.
+"""
+import asyncio,json,os,re,sys,time
+from pathlib import Path
+
+def event(name,**fields):
+ print(json.dumps({'level':'info','event':name,**fields}),file=sys.stderr,flush=True)
+
+async def foreground(page):
+ try:
+  session=await page.context.new_cdp_session(page)
+  try:
+   window=await session.send('Browser.getWindowForTarget')
+   await session.send('Browser.setWindowBounds',{'windowId':window['windowId'],'bounds':{'windowState':'normal'}})
+  finally:await session.detach()
+ except Exception:pass
+ try:await page.bring_to_front()
+ except Exception:pass
+
+async def snapshot(page):
+ root=os.environ.get('SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS')
+ if not root:return
+ try:
+  folder=Path(root);folder.mkdir(parents=True,exist_ok=True)
+  await page.screenshot(path=str(folder/'upload-dialog.png'),timeout=5000)
+  dialogs=await page.locator("[role='dialog']:visible").all_inner_texts()
+  (folder/'upload-dialog.json').write_text(json.dumps({'at':time.time(),'dialogs':[s[:4000]for s in dialogs[:4]]},ensure_ascii=False),encoding='utf8')
+ except Exception:pass
+
+async def confirm_known_upload_terms(page):
+ if os.environ.get('SCENEFORGE_MOTION_CONFIRM_UPLOAD_TERMS')!='1':return False
+ dialogs=page.locator("[role='dialog']:visible")
+ if await dialogs.count()!=1:return False
+ dialog=dialogs.first;text=(await dialog.inner_text()).lower()
+ rights=any(t in text for t in ('rights to use','have the rights','own the rights','quyền sử dụng','có quyền','permission to upload'))
+ upload=any(t in text for t in ('upload','video','image','tải lên','hình ảnh'))
+ if not rights or not upload:return False
+ buttons=dialog.get_by_role('button',name=re.compile(r'^(?:I agree|I confirm|Agree|Accept|Confirm|Tôi đồng ý|Đồng ý|Xác nhận)$',re.I))
+ if await buttons.count()!=1:return False
+ if not await buttons.first.is_enabled():return False
+ await buttons.first.click(timeout=3000)
+ event('motion.upload_terms_confirmed');return True
+
+async def wait_for_upload(page,reply,timeout_s,dialogs_before,sent,noun,*,human_timeout_s=180,poll_s=.5):
+ loop=asyncio.get_running_loop();deadline=loop.time()+timeout_s;human_deadline=None;notified=False
+ while True:
+  if reply.done():return reply.result()
+  now=loop.time()
+  if now>=deadline:raise TimeoutError()
+  try:return await asyncio.wait_for(asyncio.shield(reply),timeout=min(poll_s,deadline-now))
+  except TimeoutError:pass
+  try:opened=await page.locator("[role='dialog']").count()>dialogs_before
+  except Exception:opened=False
+  if opened and not sent():
+   if not notified:
+    notified=True;human_deadline=loop.time()+human_timeout_s;deadline=max(deadline,human_deadline)
+    await foreground(page);await snapshot(page)
+    try:confirmed=await confirm_known_upload_terms(page)
+    except Exception:confirmed=False
+    if confirmed:
+     deadline=max(deadline,loop.time()+timeout_s);continue
+    event('motion.upload_dialog_wait',noun=noun,wait_seconds=human_timeout_s)
+   if loop.time()>=human_deadline:
+    event('motion.upload_dialog_timeout',noun=noun);raise TimeoutError()
+  elif notified:
+   # Same chooser, same response listener, no repeat upload or submit.
+   event('motion.upload_dialog_closed',noun=noun)
+   notified=False;deadline=max(deadline,loop.time()+timeout_s)

@@ -1,0 +1,13 @@
+SceneForge .213 — Sửa chờ hộp thoại upload Motion
+
+Thoát SceneForge và công cụ test cũ, chạy bộ cập nhật, chọn đúng thư mục SceneForge.
+Mở lại SceneForge, dùng công cụ test Motion V2.2.1 (downloads/motion-test-v221).
+Không cần đăng nhập lại nếu profile hiện có vẫn hợp lệ.
+
+Thay đổi: runtime riêng của Motion được tạo với overlay phát hiện sớm hộp thoại upload. Không sửa wheel gốc hoặc SDK Video mẫu; không thay prompt, ảnh hay dự án.
+Bản test V2.2.1 có tùy chọn tự xác nhận hộp quyền upload đã nhận diện, bật sẵn theo yêu cầu người dùng. Tùy chọn được gửi cho từng lượt; Motion chính không tự bật mặc định này.
+Chỉ bấm khi có đúng một hộp hiển thị, nội dung quyền sử dụng video/ảnh upload và một nút đồng ý/xác nhận đang bật. Hộp khác hoặc mơ hồ: đưa cửa sổ ra trước, chụp ảnh chẩn đoán vào thư mục lượt và chờ người dùng tối đa 3 phút. Không chọn lại file hoặc gửi lại lệnh tạo.
+Ảnh hộp thoại chỉ đọc được theo đúng phòng/lượt. Bản test hiện liên kết xem ảnh khi có. Snapshot có thể chứa nội dung trang Flow của bạn; được lưu cục bộ.
+
+Đã kiểm tra bằng Chromium thật với chính hàm toolbar_upload của SDK được pin: xác nhận thủ công tiếp tục cùng phản hồi; tự xác nhận được ủy quyền thành công; hộp đăng nhập không bị bấm; timeout không lặp upload. Kiểm thử MotionFlow/CLI giả lập và công cụ test đều qua.
+Chưa chạy installer/khôi phục cửa sổ trên Windows hoặc tạo Flow thật. Nhận diện hộp thật của tài khoản vẫn cần xác minh khi thử. Không khẳng định mọi lỗi upload đã được giải quyết.

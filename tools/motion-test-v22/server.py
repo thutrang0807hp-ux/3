@@ -94,7 +94,7 @@ class Lab:
    if not selection.get('available')or selection.get('account_id')!=body.get('account'):raise ValueError('Tài khoản đã đổi/chưa sẵn sàng. Đọc lại tài khoản trước khi tạo.')
    if status.get('active_request')or status.get('unresolved'):raise ValueError('Flow đang chạy hoặc có lượt chưa rõ. Kiểm tra trong SceneForge; không tự gửi lại.')
    key=str(uuid.uuid4());(self.root/'runs'/key).mkdir()
-   row=dict(id=key,request_id='flow-'+str(uuid.uuid4()),room_id='motion-test-'+key,created=time.time(),state='preparing',message='Đang tải/cắt đoạn nguồn; chưa gửi tạo Flow.',source=source,start=start,end=end,references=plan,prompt=prompt,mode=body['mode'],model=body['model'],account={k:v for k,v in selection.items()if k!='token'},settings={'resolution':'720p','aspect':'theo clip nguồn'},rating={},elapsed=0)
+   row=dict(id=key,request_id='flow-'+str(uuid.uuid4()),room_id='motion-test-'+key,created=time.time(),confirm_upload_terms=body.get('confirm_upload_terms')is True,state='preparing',message='Đang tải/cắt đoạn nguồn; chưa gửi tạo Flow.',source=source,start=start,end=end,references=plan,prompt=prompt,mode=body['mode'],model=body['model'],account={k:v for k,v in selection.items()if k!='token'},settings={'resolution':'720p','aspect':'theo clip nguồn'},rating={},elapsed=0)
    self.save(row);self.active=key
    threading.Thread(target=self.execute,args=(row,selection['token']),daemon=True).start();return row
  def execute(self,row,token):
@@ -111,7 +111,7 @@ class Lab:
    for ref in row['references']:
     meta,file=self.asset(ref['asset']);refs.append({'role':ref['role'],'mime_type':meta['mime'],'data':base64.b64encode(file.read_bytes()).decode()})
    row.update(state='submitting',message='Đang gửi clip + ảnh theo vai trò + prompt. Không tự gửi lại.');self.save(row);submitted=True
-   record=self.bridge.call('/local-api/motion-studio/jobs',{'request_id':row['request_id'],'room_id':row['room_id'],'scene_id':'test','part':'a','clip_id':clip['id'],'prompt':row['prompt'],'references':refs,'model':row['model'],'confirm_send':True,'selection_token':token})
+   record=self.bridge.call('/local-api/motion-studio/jobs',{'request_id':row['request_id'],'room_id':row['room_id'],'scene_id':'test','part':'a','clip_id':clip['id'],'prompt':row['prompt'],'references':refs,'model':row['model'],'confirm_upload_terms':row.get('confirm_upload_terms',False),'confirm_send':True,'selection_token':token})
    self.apply(row,record)
    for _ in range(400):
     if row['state']in ('done','failed','unknown','missing'):break
@@ -124,6 +124,11 @@ class Lab:
  def apply(self,row,record):
   row['rating']=self.get(row['id']).get('rating',{})
   row.update(state=record.get('state','unknown'),message=record.get('message')or record.get('phase')or'Đang chờ Flow',record=record,elapsed=round(time.time()-row['created'],1))
+  if record.get('upload_dialog',{} )and record['upload_dialog'].get('available'):
+   try:
+    raw=self.bridge.call('/local-api/motion-studio/jobs/'+row['request_id']+'/upload-dialog?room_id='+row['room_id'],binary=True)
+    (self.root/'runs'/row['id']/'dialog.png').write_bytes(raw);row['has_upload_dialog']=True
+   except Exception:pass
   if row['state']=='done':
    raw=self.bridge.call('/local-api/motion-studio/jobs/'+row['request_id']+'/file?room_id='+row['room_id'],binary=True)
    result=record.get('result',{});expected=result.get('sha256')
@@ -152,6 +157,8 @@ def serve(lab,port=0,open_browser=True):
      match=re.fullmatch(r'/api/assets/([a-f0-9-]{36})',path)
      if match:
       meta,file=lab.asset(match[1]);return self.respond(file.read_bytes(),mime=meta['mime'])
+     match=re.fullmatch(r'/api/runs/([a-f0-9-]{36})/dialog',path)
+     if match:return self.respond((lab.root/'runs'/match[1]/'dialog.png').read_bytes(),mime='image/png')
      match=re.fullmatch(r'/api/runs/([a-f0-9-]{36})/(source|result)',path)
      if match:return self.respond((lab.root/'runs'/match[1]/(match[2]+'.mp4')).read_bytes(),mime=lab.get(match[1]).get('result_mime','video/mp4')if match[2]=='result'else'video/mp4')
      raise ValueError('Không có tài nguyên này.')
@@ -168,6 +175,9 @@ def serve(lab,port=0,open_browser=True):
      if lab.active:raise ValueError('Đang xử lý lượt; không đổi companion giữa lượt.')
      url=body.get('url')or lab.bridge.discover();status=lab.bridge.connect(url)
      if not status.get('automatic_flow_edit'):raise ValueError('Companion chưa hỗ trợ video edit. Cần bản có Motion video edit (.208 trở lên).')
+     try:support=lab.bridge.call('/local-api/motion-studio/upload-support')
+     except Exception:raise ValueError('Cần cập nhật companion SceneForge .213 để xử lý hộp thoại upload; bản test riêng không tự sửa file app.')from None
+     if not support.get('upload_dialog_wait'):raise ValueError('Companion chưa hỗ trợ xử lý hộp thoại upload (.213).')
      return self.respond({'url':url,'status':status})
     if path=='/api/accounts':
      status=lab.bridge.call('/local-api/status');flow=lab.bridge.call('/local-api/flow/simple/status');return self.respond({'accounts':[a for a in status.get('accounts',[])if a.get('service')=='flow'],'flow':flow})

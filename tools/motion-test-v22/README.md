@@ -1,11 +1,11 @@
-# Motion Studio Test V2.2
+# Motion Studio Test V2.2.1
 
-Công cụ thử nghiệm riêng, dùng lại companion/tài khoản/Flow CLI của SceneForge (.208 trở lên). Không cài bản cập nhật, không sửa file app, không mở hay ghi dự án SceneForge.
+Công cụ thử nghiệm riêng, dùng lại companion/tài khoản/Flow CLI của SceneForge (.213 trở lên cho bản sửa upload). Không cài bản cập nhật, không sửa file app, không mở hay ghi dự án SceneForge.
 
 ## Chạy trên Windows
 
 1. Mở SceneForge đang dùng, giữ app chạy. Tài khoản Flow đã đăng nhập vẫn dùng như cũ.
-2. Chạy `SceneForge-Motion-Test-V2.2.exe`. Nếu hỏi thư mục, chọn thư mục có `SceneForge.exe` và `runtime/python.exe`. Chỉ dùng Python sẵn có để chạy công cụ; không cài thêm Python/model.
+2. Chạy `SceneForge-Motion-Test-V2.2.1.exe`. Nếu hỏi thư mục, chọn thư mục có `SceneForge.exe` và `runtime/python.exe`. Chỉ dùng Python sẵn có để chạy công cụ; không cài thêm Python/model.
 3. Bấm **Kết nối / Tự tìm**. Nếu nhiều companion hoặc không tự tìm được, nhập URL loopback của companion đang dùng. Chọn tài khoản Flow, bấm **Dùng tài khoản này** nếu đổi tài khoản; lựa chọn này dùng chung với app chính.
 4. Tải video, chọn mốc đầu/cuối; không tự cắt cảnh. **Dùng nguyên video** chỉ hoạt động khi video trong giới hạn 15 giây.
 5. Tải ảnh theo vai trò. **Thêm người** để phân biệt Người 1/Người 2, ghi đối tượng tương ứng trong nguồn (ví dụ người bên trái). Mỗi nhóm nhiều ảnh là nhiều góc của cùng đối tượng.
@@ -43,3 +43,11 @@ Có bản ZIP thay thế: giải nén và chạy `START-MOTION-TEST.cmd`. Linux/
 `python scripts/analysis/check_motion_test_v22.py`: Chromium thật → server công cụ → companion fixture có cookie/header → cắt FFmpeg thật → request clip + 5 ảnh theo đúng bytes/vai trò (hai người) + prompt/model → MP4 → so sánh, lịch sử/đánh giá bền vững; lỗi clip không tạo fallback. Test không gọi Google.
 
 Đường MotionFlow/CLI hiện tại được kiểm tra riêng bằng `check_motion_flow_e2e.py`. Chưa chạy EXE/PowerShell trên Windows hay tạo Flow thật trong môi trường phát triển này. Chưa có kết quả thực tế để kết luận V2.2 tốt hơn V1.
+
+## Sửa upload V2.2.1 / companion .213
+
+Cập nhật companion SceneForge .213 một lần để dùng overlay runtime Motion riêng. SDK/tài khoản/luồng Video mẫu giữ nguyên. Công cụ test vẫn chạy riêng, dùng cùng thư mục lịch sử V2.2 trước đó.
+
+Theo yêu cầu của người dùng, tùy chọn **Tự xác nhận hộp quyền upload đã nhận diện** bật sẵn và được gửi theo từng lượt. Có thể bỏ chọn để xác nhận trực tiếp. Chỉ bấm khi có duy nhất một hộp thoại hiển thị, nội dung nhận diện quyền sử dụng nội dung upload và duy nhất một nút đồng ý/xác nhận đang bật. Không tự xử lý hộp đăng nhập, lỗi, quota, hộp mơ hồ hoặc checkbox chưa rõ.
+
+Hộp chưa nhận diện được sẽ được chụp lại trong thư mục riêng của lượt, cửa sổ được đưa ra trước và chờ tối đa 3 phút để bạn xử lý. Nút **Xem ảnh hộp thoại đang chặn** giúp xem tình trạng thực tế. Đóng/xác nhận hộp thoại tiếp tục chờ cùng phản hồi upload, không chọn lại file hay gửi lại lệnh tạo. Chưa đảm bảo hộp thật trong tài khoản của bạn khớp mẫu đã nhận diện; cần thử trên Flow thật.

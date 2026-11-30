@@ -20,7 +20,7 @@ class MotionFlow:
  def owned(self,rid,room):
   self.flow.valid_id(rid);meta=self.flow.ledger.metadata(rid)
   if not meta.get('motion_edit')or meta.get('room_id')!=room:raise HTTPException(404,'Lượt chỉnh clip không thuộc phòng này.')
-  return self.flow.lookup(rid)
+  return {**self.flow.lookup(rid),'upload_dialog':meta.get('upload_dialog')}
  async def submit(self,body):
   f=self.flow;rid=body.get('request_id');f.valid_id(rid)
   from .motion_studio import text_id
@@ -45,7 +45,7 @@ class MotionFlow:
   source=self.sources.root/(clip['id']+'.mp4')
   if not source.is_file()or source.stat().st_size>100*1024**2:raise HTTPException(400,'Thiếu clip nguồn hoặc clip vượt 100 MB.')
   source_hash=hashlib.sha256(source.read_bytes()).hexdigest()
-  payload={'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
+  payload={'confirm_upload_terms':body.get('confirm_upload_terms')is True,'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
   digest=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
   async with f.gate:
    existing=f.ledger.metadata(rid)
@@ -76,6 +76,14 @@ class MotionFlow:
   from .flow_cli_progress import CliProgress,communicate_live
   class Monitor(CliProgress):
    def observe(self,value):
+    if value.get('event')=='motion.upload_terms_confirmed':
+     f.phase(rid,'uploading','Đã tự xác nhận hộp quyền upload theo lựa chọn của bạn; tiếp tục cùng lượt tải lên.');return
+    if value.get('event')=='motion.upload_dialog_wait':
+     f.ledger.set_metadata(rid,{'upload_dialog':{'available':(folder/'upload-dialog.png').is_file(),'waiting':True}})
+     f.phase(rid,'waiting_upload_confirmation','Flow đang mở hộp thoại chặn upload. Cửa sổ đã được đưa ra trước; đọc và xác nhận trực tiếp trên Flow. App tiếp tục cùng lượt, không tự bấm đồng ý.');return
+    if value.get('event')=='motion.upload_dialog_closed':
+     f.ledger.set_metadata(rid,{'upload_dialog':{'available':(folder/'upload-dialog.png').is_file(),'waiting':False}})
+     f.phase(rid,'uploading','Hộp thoại đã đóng; đang chờ Flow xác nhận upload clip/ảnh.');return
     if value.get('event')=='migrated_video_edit.dispatch':value={**value,'event':'migrated.dispatch'}
     super().observe(value)
   monitor=Monitor(f,rid,None)
@@ -97,6 +105,8 @@ class MotionFlow:
    for row in payload['references']:args+=['--ref',str(folder/row['name'])]
    args+=['--',str(folder/'source-clip.mp4'),payload['prompt']]
    env=dict(os.environ,GFLOW_CLI_HOME=str(home),GFLOW_CLI_UPDATE_CHECK='0',NO_COLOR='1',TERM='dumb',PYTHONUTF8='1',PYTHONUNBUFFERED='1',PYTHONNOUSERSITE='1',GFLOW_CLI_LOG_LEVEL='INFO',GFLOW_CLI_LOG_FORMAT='json')
+   env['SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS']=str(folder)
+   env['SCENEFORGE_MOTION_CONFIRM_UPLOAD_TERMS']='1'if payload.get('confirm_upload_terms')else'0'
    env.pop('PYTHONPATH',None);env.pop('PYTHONHOME',None)
    f.ledger.set_metadata(rid,{'generation_not_started':False,'generation_granted':True,'cli':{'entrypoint':'-m gflow_cli video edit','profile':profile},'generation_settings':{'ratio':ratio,'model':payload['model']}})
    f.sent=True;started=True;f.phase(rid,'submitting','CLI đang gửi clip nguồn + ảnh + prompt lên Flow; không tự gửi lại.')
@@ -137,12 +147,20 @@ class MotionFlow:
 
 def install_motion_flow(app,sources,flow):
  service=MotionFlow(sources,flow);sources.flow_edit_available=True
+ @app.get('/local-api/motion-studio/upload-support')
+ async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':213}
  @app.post('/local-api/motion-studio/jobs')
  async def submit(body:dict):return await service.submit(body)
  @app.get('/local-api/motion-studio/jobs/{rid}')
  async def read(rid:str,room_id:str):return service.owned(rid,room_id)
  @app.get('/local-api/motion-studio/jobs/{rid}/file')
  async def file(rid:str,room_id:str):service.owned(rid,room_id);return flow.file(rid)
+ @app.get('/local-api/motion-studio/jobs/{rid}/upload-dialog')
+ async def upload_dialog(rid:str,room_id:str):
+  from fastapi.responses import FileResponse
+  service.owned(rid,room_id);path=flow.root/(rid+'.motion')/'upload-dialog.png'
+  if not path.is_file():raise HTTPException(404,'Chưa có ảnh hộp thoại upload cho lượt này.')
+  return FileResponse(path,media_type='image/png',headers={'Cache-Control':'no-store'})
  @app.post('/local-api/motion-studio/stop')
  async def stop(body:dict):
   service.owned(body.get('request_id'),body.get('room_id'))
