@@ -97,3 +97,40 @@ PROMPT_TEXT_JS = r"""([sel, chips]) => {
  }
  return Array.from(copy.childNodes,text).join('');
 }"""
+
+async def submit_diagnostics(page,submit):
+ notes=[]
+ try:
+  for text in await page.locator('[role="alert"]:visible, mat-error:visible, .mat-mdc-form-field-error:visible, [aria-invalid="true"]:visible').all_inner_texts():
+   text=' '.join(text.split())
+   if text and text not in notes:notes.append(text[:500])
+ except Exception:pass
+ root=os.environ.get('SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS')
+ if root:
+  try:
+   folder=Path(root);folder.mkdir(parents=True,exist_ok=True)
+   await page.screenshot(path=str(folder/'submit-disabled.png'),timeout=5000)
+   (folder/'submit-disabled.json').write_text(json.dumps({'at':time.time(),'visible_validation':notes[:6],'disabled':await submit.get_attribute('disabled'),'aria_disabled':await submit.get_attribute('aria-disabled')},ensure_ascii=False),encoding='utf8')
+  except Exception:pass
+ return ' | '.join(notes[:3])or'Flow không hiển thị lý do xác thực đọc được; đã lưu ảnh trạng thái nút, chưa bấm tạo.'
+
+SUBMIT_WAIT_METHOD = '''    async def _await_submit_enabled(self, page, submit, *, disabled, missing=None):
+        from gflow_cli._sceneforge_upload_wait import event, submit_diagnostics
+        with nothing_submitted():
+            if missing is not None and not await submit.count():
+                await _raise_if_out_of_credits(page)
+                raise UiSelectorDriftError(detail=missing)
+            enable_deadline = time.monotonic() + SUBMIT_ENABLE_BUDGET_S
+            notify_at = time.monotonic() + 5
+            notified = False
+            while not await submit.is_enabled():
+                if not notified and time.monotonic() >= notify_at:
+                    notified = True
+                    event('motion.submit_wait')
+                if time.monotonic() >= enable_deadline:
+                    await _raise_if_out_of_credits(page)
+                    reason = await submit_diagnostics(page, submit)
+                    raise UiSelectorDriftError(detail=disabled + ' ' + reason)
+                await asyncio.sleep(SUBMIT_ENABLE_POLL_S)
+
+'''

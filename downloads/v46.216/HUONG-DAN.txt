@@ -1,0 +1,6 @@
+SceneForge .216 — Chờ nút tạo Flow sẵn sàng
+Tắt SceneForge và test trước khi cài. Mở lại app, giữ nguyên test 2.2.1.
+SDK video edit trước đây dừng khi nút tạo vẫn disabled sau 5 giây. Runtime riêng của Motion nay chờ tối đa 120 giây, hiện trạng thái sau 5 giây. Không ép bỏ disabled, không bấm khi chưa sẵn sàng, không tự tải/gửi lại.
+Nếu vẫn disabled: kiểm tra thiếu credit như SDK gốc, đọc thông báo xác thực đang hiển thị và lưu submit-disabled.png / submit-disabled.json vào thư mục chẩn đoán của lượt.
+Chỉ biết từ ảnh người dùng rằng nút chưa bật sau 5 giây; chưa xác định lý do thực tế. Có thể Flow còn xử lý nguyên liệu hoặc đầu vào không được hỗ trợ. Tăng thời gian chờ không bảo đảm giải quyết trường hợp đầu vào sai.
+Đã kiểm thử Chromium với nút bật sau 6 giây, nút không bao giờ bật và thông báo thời lượng không hỗ trợ. Không có forced click hoặc tạo video tự động. Chưa chạy Flow thật/Windows.

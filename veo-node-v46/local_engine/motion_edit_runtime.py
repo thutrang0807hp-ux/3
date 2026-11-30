@@ -34,6 +34,8 @@ def runtime(data):
    old='answer = await asyncio.wait_for(reply, timeout=timeout_s)'
    if code.count(old)!=1:raise RuntimeError('SDK upload không khớp bản đã kiểm tra; chưa gửi Flow.')
    code=code.replace(old,'from gflow_cli._sceneforge_upload_wait import wait_for_upload\n            answer = await wait_for_upload(page, reply, timeout_s, dialogs_before, lambda: sent, noun)')
+   if code.count('SUBMIT_ENABLE_BUDGET_S = 5.0')!=1:raise RuntimeError('SDK submit budget không khớp; chưa gửi Flow.')
+   code=code.replace('SUBMIT_ENABLE_BUDGET_S = 5.0','SUBMIT_ENABLE_BUDGET_S = 120.0')
    common.write_text(code,encoding='utf8');(site/'gflow_cli/_sceneforge_upload_wait.py').write_bytes(helper)
    from .motion_upload_wait import PROMPT_TEXT_JS
    edit=site/'gflow_cli/api/transports/migrated_video_edit.py'
@@ -41,6 +43,10 @@ def runtime(data):
    start=code.index('_PROMPT_TEXT_JS = r"""');end=code.index('\n_CHIP_SELECTORS',start)
    code=code[:start]+'_PROMPT_TEXT_JS = '+repr(PROMPT_TEXT_JS)+'\n'+code[end:]
    edit.write_text(code,encoding='utf8')
+   from .motion_upload_wait import SUBMIT_WAIT_METHOD
+   submit=site/'gflow_cli/api/transports/_mc_submit_observe.py'
+   code=submit.read_text(encoding='utf8');start=code.index('    async def _await_submit_enabled(');end=code.index('    async def _pre_submit_gate(',start)
+   submit.write_text(code[:start]+SUBMIT_WAIT_METHOD+code[end:],encoding='utf8')
    (stage/'motion-runtime.json').write_text(json.dumps(metadata))
    if target.exists():raise RuntimeError('Runtime Motion Studio chưa hoàn tất; giữ nguyên để kiểm tra.')
    os.replace(stage,target)

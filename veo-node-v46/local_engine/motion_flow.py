@@ -76,6 +76,8 @@ class MotionFlow:
   from .flow_cli_progress import CliProgress,communicate_live
   class Monitor(CliProgress):
    def observe(self,value):
+    if value.get('event')=='motion.submit_wait':
+     f.phase(rid,'waiting_submit_ready','Flow chưa bật nút tạo; đang chờ tối đa 120 giây. Chưa bấm tạo, không gửi lại nguyên liệu.');return
     if value.get('event')=='motion.upload_terms_confirmed':
      f.phase(rid,'uploading','Đã tự xác nhận hộp quyền upload theo lựa chọn của bạn; tiếp tục cùng lượt tải lên.');return
     if value.get('event')=='motion.upload_dialog_wait':
