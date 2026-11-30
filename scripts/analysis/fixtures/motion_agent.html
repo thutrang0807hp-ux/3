@@ -97,6 +97,7 @@ function gate(quoted) {
   if(S.mirrors){const hidden=m.cloneNode(true);hidden.style.display='none';m.after(hidden);const outer=document.createElement('flow-permission-message');m.before(outer);outer.append(m);}
 }
 function produce() {
+  if(S.providerFailure){setSubmit(false);document.getElementById('chat').insertAdjacentHTML('beforeend','<flow-chat-bubble>Something went wrong. Please try again.</flow-chat-bubble>');return;}
   setSubmit(true);
   setTimeout(() => {
     for (let i = 0; i < S.produce; i++) {

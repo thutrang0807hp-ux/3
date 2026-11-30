@@ -57,6 +57,7 @@ async def main():
        }else original();
       };setSubmit(false);
      }''')
+    await p.evaluate("document.querySelector('#chat').insertAdjacentHTML('beforeend','<flow-chat-bubble>Something went wrong. Please try again.</flow-chat-bubble>')")
     # The original SDK selectors prove 1 source + 2 references even when the editor is nested.
     assert await p.locator(edit.VIDEO_CHIP_SELECTOR).count()==1
     assert await p.locator(edit.MAIN_MENTION_CHIP_SELECTOR).count()==2
@@ -88,6 +89,14 @@ async def main():
    else:raise AssertionError('60 credits approved')
    assert (await page.evaluate('log'))['approvals']==0
    scenario.pop('gateTitle')
+   scenario['providerFailure']=True
+   began=__import__('time').monotonic()
+   try:await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=600,download=True,on_started=None)
+   except Exception as e:assert 'Flow báo lỗi sau khi gửi' in str(e),str(e)
+   else:raise AssertionError('provider failure waited for timeout')
+   assert __import__('time').monotonic()-began<30
+   assert (await page.evaluate('log'))['approvals']==1
+   scenario.pop('providerFailure')
    # A dropped attachment must fail before sending or spending.
    original_prepare=prepare
    async def dropped(*args,**kw):

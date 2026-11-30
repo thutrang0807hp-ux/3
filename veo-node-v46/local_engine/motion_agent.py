@@ -82,7 +82,26 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
  agent.APPROVE_ROW=original_gate_selectors['APPROVE_ROW']+':visible'
  agent.REJECT_ROW=original_gate_selectors['REJECT_ROW']+':visible'
 
+ # Inspect only visible provider messages/tiles, never arbitrary page text or prompts.
+ # Baseline by DOM identity + text prevents an old failed tile from ending a new run.
+ failure_js=r"""baseline=>{
+  const nodes=[...document.querySelectorAll('flow-chat-bubble, flow-video-tile, [role="alert"]')];
+  const text=n=>(n.innerText||'').replace(/\s+/g,' ').trim();
+  if(baseline){window.__sfMotionFailureBaseline=new WeakMap(nodes.map(n=>[n,text(n)]));return [];}
+  const before=window.__sfMotionFailureBaseline;
+  return nodes.filter(n=>n.getClientRects().length&&(!before||before.get(n)!==text(n)))
+   .map(n=>({kind:n.tagName.toLowerCase(),text:text(n)}))
+   .filter(n=>/something went wrong[.!]?\s*please try again|(?:video|generation|render|task) (?:has )?failed|failed to (?:generate|create|render)(?: the| a)? video|(?:không thể (?:tạo|kết xuất) video|không tạo được video|tạo video thất bại)/i.test(n.text)
+    ||n.kind==='flow-video-tile'&&/^failed(?:[.!]|$)/i.test(n.text));
+ }"""
  class BoundAgent(agent.AgentOnlyComposer):
+  async def _gate_turn(self,p,run):
+   errors=await p.evaluate(failure_js,False)
+   if errors:
+    observed['provider_failure']=errors
+    await capture('provider_failure')
+    raise agent.FlowAgentUiError(detail='Flow báo lỗi sau khi gửi: '+errors[0]['text'][:1500]+'. Đã dừng chờ; không tự tạo lại. Chi phí chưa xác minh.',retryable=False,remediation_hint='Kiểm tra lỗi và số dư trên Flow trước khi tạo lượt mới.')
+   return await super()._gate_turn(p,run)
   async def _approve_gate(self,p,baseline_gates):
    gate=p.locator(agent.LIVE_GATE).nth(baseline_gates)
    title=await gate.locator(agent.GATE_TITLE).first.inner_text()
@@ -126,6 +145,7 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
      await asyncio.sleep(.25)
     await capture('before_agent_send')
    if not analysis_prompt or analysis_reply is not None:event('motion.agent_sending')
+   await p.evaluate(failure_js,True)
    await submit.click(timeout=5000)
 
  snapshot=None;composer=BoundAgent();phase='prepare'

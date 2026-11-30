@@ -1,0 +1,6 @@
+SceneForge .222 — theo dõi lỗi Flow
+
+Tắt SceneForge/test, cài vào đúng thư mục app rồi mở lại. Giữ test 2.4.5.
+Theo dõi lỗi hiển thị mới trong flow-chat-bubble, flow-video-tile và role=alert; bỏ qua nội dung lỗi có sẵn trước gửi. Nếu nhận diện lỗi mới, dừng chờ ngay và lưu lời báo lỗi trong diagnostics. Không tự gửi lại và không khẳng định chi phí đã hoàn.
+Giữ nguyên upload, prompt một tin, model, 12-credit approval và đường download. Đây là sửa việc chờ sai khi provider báo lỗi, chưa sửa nguyên nhân provider tạo thất bại. Các dạng lỗi chưa nhận diện vẫn có thể hết thời gian chờ.
+Đã kiểm thử Chromium giả lập lỗi mới/cũ, cùng các kiểm tra nguyên liệu và nhận kết quả. Chưa kiểm thử Flow thật hoặc Windows.
