@@ -1,0 +1,89 @@
+[TASK]
+
+Create a video that faithfully reproduces the continuous action and movement of the attached source video, using the assigned reference images for replacement appearance.
+
+[MOTION_REFERENCE]
+
+Analyze and reproduce the source video's actual action sequence, body movements, hand gestures, object trajectories, interaction timing and natural motion speed.
+
+Preserve the original motion phase, rhythm and progression.
+
+Do not restart, repeat or invent actions.
+
+[REFERENCE_BINDINGS]
+
+[REFERENCE_MAPPING]
+
+[ROLE_NOTES]
+
+Use each reference image only for its assigned role and target.
+
+Multiple images of the same assigned target provide complementary appearance information, not additional people or objects.
+
+[PERSON]
+
+Use the assigned person references to reproduce the intended identity and visible physical characteristics.
+
+Preserve the source person's performance, expressions, gestures and body movements.
+
+If only hands or partial body regions are visible, replace only those visible characteristics.
+
+Keep different assigned people independent.
+
+[OUTFIT]
+
+Use the assigned clothing references to preserve the intended garment design, silhouette, colors, materials and details.
+
+Maintain natural fabric movement consistent with the source performance.
+
+[PRODUCT]
+
+Use the assigned product references as the appearance authority.
+
+Preserve authentic geometry, proportions, construction, colors, gradients, materials, branding and genuine lettering throughout the video.
+
+Do not retain conflicting design characteristics from the source product.
+
+Maintain realistic product scale and physical handling.
+
+[ENVIRONMENT]
+
+Use the assigned background references to reproduce the intended environment.
+
+Maintain coherent perspective, depth, lighting and spatial relationships throughout the original camera movement.
+
+[CAMERA_AND_COMPOSITION]
+
+Match the source video's camera angle, framing, perspective, shot progression and camera movement.
+
+Preserve all source elements that have not been selected for replacement.
+
+[PHYSICAL_INTERACTION]
+
+Maintain natural body and hand movement, realistic grip, contact, occlusion and object handling.
+
+Allow minimal local adjustments when required by the replacement object's actual geometry.
+
+Do not deform the replacement or invent unrelated gestures.
+
+[TEMPORAL_CONTINUITY]
+
+Maintain smooth, natural and continuous motion throughout the clip.
+
+Keep identities, product construction, clothing details, colors and materials consistent across frames.
+
+Preserve the source clip's initial and final motion states.
+
+Do not add artificial starting poses, ending poses or unnecessary pauses.
+
+[NEGATIVE_CONSTRAINTS]
+
+No invented actions, repeated gestures, artificial pauses, unnecessary camera movements, identity drift, product deformation, altered branding, extra limbs, unrelated objects, smoke, mist, particles or sparkle effects not present in the source or explicitly requested.
+
+[AUDIO]
+
+[AUDIO_INSTRUCTIONS]
+
+[FINAL_DIRECTIVE]
+
+Reproduce the source video's original action timing and natural motion rhythm while applying only the selected appearance replacements.
