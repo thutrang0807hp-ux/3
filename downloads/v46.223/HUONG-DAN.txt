@@ -1,0 +1,7 @@
+SceneForge .223 — giữ đường upload/Agent/nhận video, sửa nhận diện nguyên liệu
+
+Tắt app/test, cài vào đúng thư mục SceneForge, mở lại và dùng test 2.4.5 hiện có.
+Đối chiếu lịch sử code: uploader, cài đặt Agent và download vẫn dùng đường SDK hiện có. Phép so sánh chip đã tồn tại từ trước thay đổi prompt hai tin; không kết luận prompt gây lỗi này.
+Bản này chỉ thêm nhận diện chính node chip còn giữ nguyên khi Flow đổi URL thumbnail, và chờ trạng thái chip ổn định tối đa 10 giây khi chưa khớp. Media ID khác vẫn bị chặn. Đủ số lượng và đúng thứ tự vẫn bắt buộc. Không bỏ toàn bộ kiểm tra để gửi mù.
+Giữ tự upload clip/ảnh, bật Agent, một tin nhắn theo test 2.4.5, chỉ tự Approve một video đúng 12 credit, theo dõi và tải MP4. Giữ nhận diện lỗi mới từ .222. Không tự gửi lại.
+Kiểm thử Chromium với SDK thật và trang/provider giả lập: cùng chip đổi thumbnail vẫn gửi và tải video; thiếu/đảo ảnh bị chặn; giá 60 và yêu cầu phê duyệt thứ hai bị chặn. Chưa xác minh Flow thật/Windows hoặc nguyên nhân lỗi cụ thể của máy người dùng do chưa có agent-state.json. Không cam kết mọi trường hợp Flow đổi DOM đều nhận diện được.

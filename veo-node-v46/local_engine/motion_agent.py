@@ -34,9 +34,13 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
  # Use the SDK's exact, separate source-video and reference-image selectors.
  # A nearest contenteditable wrapper is not necessarily the owner of the chip strip.
  chip_js=r"""nodes=>nodes.map(n=>{
+  // Track the actual chip node across mode/settings transitions. Thumbnail URLs
+  // are presentation data and can change while this very same attachment survives.
+  const registry=window.__sfMotionChipNodes||(window.__sfMotionChipNodes={nodes:new WeakMap(),next:0});
+  if(!registry.nodes.has(n))registry.nodes.set(n,++registry.next);
   const copy=n.cloneNode(true);copy.querySelectorAll('mat-icon').forEach(i=>i.remove());
   const canon=src=>{try{const u=new URL(src,location.href);return u.origin+u.pathname.replace(/=s[0-9]+[^/]*$/,'')}catch{return src}};
-  return {ids:[n,...n.querySelectorAll('[data-media-id]')].map(x=>x.getAttribute('data-media-id')).filter(Boolean),
+  return {node:registry.nodes.get(n),ids:[n,...n.querySelectorAll('[data-media-id]')].map(x=>x.getAttribute('data-media-id')).filter(Boolean),
    images:[...n.querySelectorAll('img')].map(i=>canon(i.getAttribute('src')||'')).filter(Boolean),
    text:(copy.textContent||'').replace(/\s+/g,' ').trim()};
  })"""
@@ -60,6 +64,7 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    await asyncio.sleep(.25)
  def same_chip(a,b):
   if a['ids']and b['ids']:return bool(set(a['ids'])&set(b['ids']))
+  if a.get('node')is not None and a.get('node')==b.get('node'):return True
   return bool(set(a['images'])&set(b['images']))or bool(a['text']and a['text']==b['text'])
  def same_manifest(a,b):
   return all(len(a[k])==len(b[k])and all(same_chip(x,y)for x,y in zip(a[k],b[k]))for k in ('source','references'))
@@ -127,7 +132,15 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
     if not enough(manifest)and not(followup and not manifest['source']and not manifest['references']):
      raise UiSelectorDriftError(detail='Agent không giữ đủ clip nguồn và ảnh tham chiếu sau chuyển chế độ; chưa gửi, không chuyển sang chỉ prompt.')
     if (manifest['source']or manifest['references'])and not same_manifest(manifest,bound):
-     raise UiSelectorDriftError(detail='Nguyên liệu gắn vào Agent khác trước chuyển chế độ; chưa gửi tạo.')
+     # Flow may replace chip markup while switching modes. Let it settle before
+     # treating a transient thumbnail/label mismatch as a changed attachment.
+     deadline=time.monotonic()+10
+     while not same_manifest(manifest,bound)and time.monotonic()<deadline:
+      await asyncio.sleep(.25)
+      manifest=await agent_manifest(selector)
+     observed['agent_settled']=manifest
+     if not enough(manifest)or not same_manifest(manifest,bound):
+      raise UiSelectorDriftError(detail='Không xác minh được clip/ảnh sau chuyển Agent; chưa gửi tạo. Đã lưu đối chiếu nguyên liệu để kiểm tra.')
     held=await p.evaluate(PROMPT_TEXT_JS,[selector,'.mention-chip, button.chip-container'])
     field=p.locator(selector);await field.click()
     if not str(held or'').strip():

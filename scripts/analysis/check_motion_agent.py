@@ -97,6 +97,16 @@ async def main():
    assert __import__('time').monotonic()-began<30
    assert (await page.evaluate('log'))['approvals']==1
    scenario.pop('providerFailure')
+   # Same actual attachments survive a CDN thumbnail/label refresh.
+   original_prepare=prepare
+   async def refreshed(*args,**kw):
+    result=await original_prepare(*args,**kw)
+    await args[1].evaluate("document.querySelector('.agent-mode-chip').addEventListener('click',()=>document.querySelectorAll('flow-creative-agent-prompt-box img').forEach((n,i)=>n.src='https://fixture/new-thumbnail-'+i))")
+    return result
+   edit._prepare_local_edit=refreshed
+   result=await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=20,download=True,on_started=None)
+   assert result.local_path.read_bytes()==raw and (await page.evaluate('log'))['approvals']==1
+   edit._prepare_local_edit=prepare
    # A dropped attachment must fail before sending or spending.
    original_prepare=prepare
    async def dropped(*args,**kw):
@@ -114,7 +124,7 @@ async def main():
     return result
    edit._prepare_local_edit=reordered
    try:await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=10,download=True,on_started=None)
-   except Exception as e:assert 'khác trước' in str(e),str(e)
+   except Exception as e:assert 'Không xác minh được' in str(e),str(e)
    else:raise AssertionError('reference order mismatch was accepted')
    assert (await page.evaluate('log'))['approvals']==0 and (await page.evaluate('log'))['submitted']is None
    edit._prepare_local_edit=prepare;scenario['gates']=2
