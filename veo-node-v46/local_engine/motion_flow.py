@@ -45,7 +45,10 @@ class MotionFlow:
   source=self.sources.root/(clip['id']+'.mp4')
   if not source.is_file()or source.stat().st_size>100*1024**2:raise HTTPException(400,'Thiếu clip nguồn hoặc clip vượt 100 MB.')
   source_hash=hashlib.sha256(source.read_bytes()).hexdigest()
-  payload={'confirm_upload_terms':body.get('confirm_upload_terms')is True,'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
+  mode=body.get('motion_mode','edit')
+  if mode not in ('edit','agent'):raise HTTPException(400,'Sai chế độ Motion.')
+  relaxed=mode=='agent'and body.get('allow_duration_mismatch')is True
+  payload={'motion_mode':mode,'allow_duration_mismatch':relaxed,'confirm_upload_terms':body.get('confirm_upload_terms')is True,'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
   digest=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
   async with f.gate:
    existing=f.ledger.metadata(rid)
@@ -76,6 +79,9 @@ class MotionFlow:
   from .flow_cli_progress import CliProgress,communicate_live
   class Monitor(CliProgress):
    def observe(self,value):
+    if value.get('event') in ('motion.agent_ready','motion.agent_sending','migrated.agent_only.gate_approved'):
+     messages={'motion.agent_ready':'Đã bật Agent, giữ clip và ảnh; đang chuẩn bị prompt và cấu hình.','motion.agent_sending':'Đang gửi yêu cầu Agent; chỉ phê duyệt một video của lượt này.','migrated.agent_only.gate_approved':'Đã phê duyệt một video trên Agent; đang chờ kết quả.'}
+     f.phase(rid,'agent',messages[value['event']]);return
     if value.get('event')=='motion.submit_wait':
      f.phase(rid,'waiting_submit_ready','Flow chưa bật nút tạo; đang chờ tối đa 120 giây. Chưa bấm tạo, không gửi lại nguyên liệu.');return
     if value.get('event')=='motion.upload_terms_confirmed':
@@ -108,6 +114,7 @@ class MotionFlow:
    args+=['--',str(folder/'source-clip.mp4'),payload['prompt']]
    env=dict(os.environ,GFLOW_CLI_HOME=str(home),GFLOW_CLI_UPDATE_CHECK='0',NO_COLOR='1',TERM='dumb',PYTHONUTF8='1',PYTHONUNBUFFERED='1',PYTHONNOUSERSITE='1',GFLOW_CLI_LOG_LEVEL='INFO',GFLOW_CLI_LOG_FORMAT='json')
    env['SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS']=str(folder)
+   env['SCENEFORGE_MOTION_AGENT']='1'if payload.get('motion_mode')=='agent'else'0'
    env['SCENEFORGE_MOTION_CONFIRM_UPLOAD_TERMS']='1'if payload.get('confirm_upload_terms')else'0'
    env.pop('PYTHONPATH',None);env.pop('PYTHONHOME',None)
    f.ledger.set_metadata(rid,{'generation_not_started':False,'generation_granted':True,'cli':{'entrypoint':'-m gflow_cli video edit','profile':profile},'generation_settings':{'ratio':ratio,'model':payload['model']}})
@@ -133,10 +140,10 @@ class MotionFlow:
    path=Path(result.get('local_path')or'').resolve()
    if not path.is_file()or not path.is_relative_to(out.resolve())or not 0<path.stat().st_size<=100*1024**2:raise RuntimeError('Tệp trả về không thuộc thư mục của lượt chỉnh clip.')
    info=await self.sources.probe(path)
-   if abs(info['duration']-clip['duration'])>.35 or abs(info['width']/info['height']-clip['width']/clip['height'])>.03:raise RuntimeError('Video kết quả không khớp thời lượng/tỉ lệ clip nguồn; giữ tệp để rà.')
+   if not payload.get('allow_duration_mismatch')and (abs(info['duration']-clip['duration'])>.35 or abs(info['width']/info['height']-clip['width']/clip['height'])>.03):raise RuntimeError('Video kết quả không khớp thời lượng/tỉ lệ clip nguồn; giữ tệp để rà.')
    target=f.root/(rid+path.suffix);path.replace(target)
    identity={'media_id':media,'project_id':monitor.project,'workflow_id':(monitor.identity or{}).get('workflow_id')}
-   saved={'file':target.name,'mime_type':'video/webm'if target.suffix=='.webm'else'video/mp4','sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'bytes':target.stat().st_size,'origin':'flow','kind':'video','model':payload['model'],'settings':{'ratio':ratio},'motion_edit':True,'provider_identity':identity,**{k:payload[k]for k in ('room_id','scene_id','part','account_id')}}
+   saved={'file':target.name,'mime_type':'video/webm'if target.suffix=='.webm'else'video/mp4','sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'bytes':target.stat().st_size,'origin':'flow','kind':'video','model':payload['model'],'settings':{'ratio':ratio},'duration':info['duration'],'width':info['width'],'height':info['height'],'source_duration':clip['duration'],'motion_mode':payload.get('motion_mode','edit'),'motion_edit':True,'provider_identity':identity,**{k:payload[k]for k in ('room_id','scene_id','part','account_id')}}
    f.ledger.set_metadata(rid,{'provider_task':{**identity,'association_confirmed':True,'state':'complete'},'phase':'complete','message':'Đã nhận video chỉnh sửa về đúng cảnh.'});f.ledger.finish(rid,'done',saved);f.state='ready';f.message='Đã nhận video chỉnh sửa về đúng cảnh.'
   except BaseException as error:
    f.ledger.finish(rid,'unknown'if started else'failed')
@@ -150,7 +157,7 @@ class MotionFlow:
 def install_motion_flow(app,sources,flow):
  service=MotionFlow(sources,flow);sources.flow_edit_available=True
  @app.get('/local-api/motion-studio/upload-support')
- async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':213}
+ async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':217,'agent_motion':True,'flexible_result_duration':True}
  @app.post('/local-api/motion-studio/jobs')
  async def submit(body:dict):return await service.submit(body)
  @app.get('/local-api/motion-studio/jobs/{rid}')

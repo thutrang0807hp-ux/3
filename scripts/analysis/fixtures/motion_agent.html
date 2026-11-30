@@ -1,0 +1,185 @@
+<!-- Derived from ffroliva/gflow-cli agent-only-composer driver fixture; MIT, see veo-node-v46/vendor/motion-edit/LICENSE.txt. Local scripted provider, not Flow. -->
+
+<div id="grid"></div>
+<div id="chat"></div>
+<flow-creative-agent-prompt-box>
+  <flow-rich-text-editor><div class="ProseMirror" contenteditable="true"></div></flow-rich-text-editor>
+  <span id="slot"></span>
+  <button class="agent-action-button" id="tune"><mat-icon>tune</mat-icon></button>
+</flow-creative-agent-prompt-box>
+<div id="panel"></div>
+<script>
+const S = Object.assign({kind: 'image', gates: 0, produce: 1, delay: 120, idle: false,
+  staleGate: false, preMedia: false, dupe: false, posterOnly: false}, window.SCENARIO || {});
+window.log = {submitted: null, approvals: 0, rejections: 0, approvedTitles: [], saves: []};
+const state = {groups: [0, 1, 0, 0],
+  models: {image: '\u{1F34C} Nano Banana 2', video: 'Omni 1.1 Flash'}, confirm: 0};
+const LIGS = [['crop_16_9', 'crop_landscape', 'crop_square', 'crop_portrait', 'crop_9_16'],
+  null, ['crop_16_9', 'crop_9_16'], null];
+const MENUS = {image: ['\u{1F34C} Nano Banana 2', '\u{1F34C} Nano Banana Pro', 'Nano Banana 2 Lite'],
+  video: ['Omni 1.2 Flash', 'Omni 1.1 Flash', 'Veo 3.1 - Lite', 'Veo 3.1 - Fast', 'Veo 3.1 - Quality']};
+const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const cdn = (k, n) => `https://flow-content.google/${k}/${uid(n)}?Expires=1&Signature=secret`;
+let seq = 100;
+function setSubmit(inFlight) {
+  const slot = document.getElementById('slot');
+  slot.innerHTML = inFlight
+    ? '<flow-stop-icon-button><button class="stop-button"><mat-icon>stop</mat-icon></button></flow-stop-icon-button>'
+    : '<flow-generate-icon-button><button class="generate-icon-button"><mat-icon>arrow_forward</mat-icon></button></flow-generate-icon-button>';
+  if (!inFlight) slot.querySelector('button').onclick = submit;
+}
+function tile(kind, n) {
+  const t = document.createElement(kind === 'image' ? 'flow-image-tile' : 'flow-video-tile');
+  // Measured 2026-10-04: image tiles load an opaque `/asb/` 512-px preview and carry the
+  // media id on `<img data-media-id>` instead of in the src.
+  t.innerHTML = S.asbImages
+    ? `<img src="https://flow.google.com/asb/opaque-${n}=s512-rw" data-media-id="${uid(n)}">`
+    : `<img src="${cdn('image', n)}">`;
+  document.getElementById('grid').prepend(t);  // newest first, as measured
+  if (S.dupe) {
+    const o = document.createElement('flow-a2ui-image-option');
+    o.innerHTML = `<img src="${cdn('image', n)}">`;
+    document.getElementById('chat').appendChild(o);
+  }
+  return t;
+}
+// Measured 2026-09-15: a video tile is a `flow-pending-tile` (queued, then a percentage)
+// until it is REPLACED by the finished tile. On a fresh session the finished tile carries
+// `<video src=flow-content.google/video/<uuid>>`; on a re-rendered grid it carries opaque
+// `/asb/` media and mounts `<video>` only on hover. The chat option's poster names the uuid,
+// and may appear before the clip is ready.
+function videoTile(n) {
+  const t = document.createElement('flow-video-tile');
+  t.innerHTML = '<flow-pending-tile class="queued"><div class="header-leading queued">Queued</div></flow-pending-tile>';
+  const opt = document.createElement('flow-a2ui-video-option');
+  opt.innerHTML = S.optionEarly ? `<img src="${cdn('image', n)}">` : '<img>';
+  document.getElementById('chat').appendChild(opt);
+  // optionFirst: the chat names the clip before its pending tile mounts, so for a moment
+  // nothing is pending and the newest finished tile is still the OLD one.
+  if (S.optionFirst) { setTimeout(() => document.getElementById('grid').prepend(t), S.delay); }
+  else document.getElementById('grid').prepend(t);
+  setTimeout(() => { t.innerHTML = '<flow-pending-tile><div class="loading-percentage">40%</div></flow-pending-tile>'; }, S.delay);
+  if (S.posterOnly) return;
+  setTimeout(() => {
+    // #1354 (reported 2026-11-19): the chat option's poster is opaque `/asb/` too.
+    opt.querySelector('img').src = S.optionAsb ? `https://flow.google.com/asb/opaque-opt-${n}` : cdn('image', n);
+    if (S.readyMedia === 'asb') {
+      const asb = `https://flow.google.com/asb/opaque-${n}`;
+      t.innerHTML = `<img class="thumbnail" src="${asb}">`;
+      t.onmouseenter = () => { if (!S.noHoverVideo && !t.querySelector('video')) t.insertAdjacentHTML('beforeend', `<video src="${asb}"></video>`); };
+    } else {
+      t.innerHTML = `<video src="${cdn('video', n)}"></video>`;
+    }
+  }, S.delay * 2);
+}
+// Measured title (#988, en): count first, credits last. `titleLag` renders it late.
+function gateTitle(quoted) {
+  return S.gateTitle !== undefined ? S.gateTitle
+    : `Would you like me to kick off this ${quoted || S.quoted || 1} video generation, costing 10 credits?`;
+}
+function gate(quoted) {
+  const m = document.createElement('flow-permission-message');
+  m.innerHTML = '<p class="title"></p><div role="radiogroup">' + ['check', 'check', 'close'].map(l =>
+    `<div role="radio" class="option-row"><mat-icon>${l}</mat-icon></div>`).join('') + '</div>';
+  const title = m.querySelector('p.title');
+  if (S.titleLag) setTimeout(() => { title.textContent = gateTitle(quoted); }, S.titleLag);
+  else title.textContent = gateTitle(quoted);
+  const rows = m.querySelectorAll('.option-row');
+  const answer = () => rows.forEach(r => r.classList.add('read-only'));
+  rows[0].onclick = () => {
+    window.log.approvedTitles.push(title.textContent);
+    answer();
+    window.log.approvals++;
+    if (window.log.approvals < S.gates) setTimeout(gate, 0); else produce();
+  };
+  rows[2].onclick = () => { answer(); window.log.rejections++; };
+  document.getElementById('chat').appendChild(m);
+}
+function produce() {
+  setSubmit(true);
+  setTimeout(() => {
+    for (let i = 0; i < S.produce; i++) {
+      const n = seq++;
+      if (S.kind === 'video') videoTile(n); else tile('image', n);
+    }
+    setTimeout(() => setSubmit(false), S.delay * 2);
+  }, S.delay);
+}
+function submit() {
+  window.log.submitted = document.querySelector('.ProseMirror').innerText;
+  // Measured: a re-render swaps an existing tile's cdn media for opaque /asb/ — same clip.
+  if (S.rerenderOld) setTimeout(() => {
+    const old = document.getElementById('old-video');
+    old.innerHTML = '<img class="thumbnail" src="https://flow.google.com/asb/opaque-old">';
+  }, S.delay);
+  setSubmit(true);
+  setTimeout(() => {
+    if (S.idle) {
+      setSubmit(false);
+      if (S.reply) document.getElementById('chat').insertAdjacentHTML('beforeend', `<flow-chat-bubble>${S.reply}</flow-chat-bubble>`);
+      return;
+    }
+    if (S.gates > 0) { setSubmit(false); gate(); if (S.extraGate) gate(S.extraGate); return; }
+    produce();
+  }, S.delay);
+}
+function renderPane() {
+  const p = document.getElementById('panel');
+  const draft = JSON.parse(JSON.stringify(state));
+  const groups = LIGS.map((ligs, gi) => '<mat-button-toggle-group>' +
+    (ligs || ['x1', 'x2', 'x3', 'x4']).map((l, i) =>
+      `<button role="radio" data-g="${gi}" aria-checked="${state.groups[gi] === i}">` +
+      `${ligs ? `<mat-icon>${l}</mat-icon>` : l}</button>`).join('') + '</mat-button-toggle-group>');
+  p.innerHTML = `<flow-agent-panel><button class="header-action" id="pane-back"><mat-icon>arrow_back</mat-icon></button><flow-settings-view>
+    <mat-radio-group>${[0, 1].map(i => `<mat-radio-button><input type="radio" name="c" data-c="${i}" value="${i + 1}"
+      ${state.confirm === i ? 'checked' : ''}></mat-radio-button>`).join('')}</mat-radio-group>
+    ${groups[0]}${groups[1]}
+    <button class="image-model-picker-button">${state.models.image}<mat-icon>arrow_drop_down</mat-icon></button>
+    ${groups[2]}${groups[3]}
+    <button class="video-model-picker-button">${state.models.video}<mat-icon>arrow_drop_down</mat-icon></button>
+    <button class="settings-save-button">Save</button></flow-settings-view></flow-agent-panel>`;
+  p.querySelectorAll('button[role=radio]').forEach(b => b.onclick = () => {
+    const g = +b.dataset.g;
+    const all = [...p.querySelectorAll(`button[data-g="${g}"]`)];
+    draft.groups[g] = all.indexOf(b);
+    // Like Angular: the attribute lands after the click handler returns, not during it.
+    setTimeout(() => all.forEach(x => x.setAttribute('aria-checked', String(x === b))), S.radioLagMs || 0);
+  });
+  p.querySelectorAll('input[data-c]').forEach(r => r.onchange = () => { draft.confirm = +r.dataset.c; });
+  for (const k of ['image', 'video']) {
+    const pick = p.querySelector(`.${k}-model-picker-button`);
+    pick.onclick = () => {
+      if (S.noMenu) return;
+      const menu = document.createElement('div');
+      menu.className = 'cdk-overlay-pane';
+      menu.innerHTML = MENUS[k].map(t => `<button role="menuitem">${t}</button>`).join('');
+      menu.querySelectorAll('[role=menuitem]').forEach(it => it.onclick = () => {
+        if (S.deadMenu) { menu.remove(); return; }
+        draft.models[k] = it.textContent; pick.firstChild.textContent = it.textContent; menu.remove();
+      });
+      document.body.appendChild(menu);
+    };
+  }
+  p.querySelector('#pane-back').onclick = () => { p.innerHTML = ''; };  // discards the draft
+  p.querySelector('.settings-save-button').onclick = () => {
+    Object.assign(state, draft);
+    window.log.saves.push(JSON.parse(JSON.stringify(state)));
+    p.innerHTML = '';
+  };
+}
+document.getElementById('tune').onclick = renderPane;
+setSubmit(false);
+if (S.preMedia) tile('image', 1);
+if (S.rerenderOld || S.oldVideo) {
+  const old = document.createElement('flow-video-tile');
+  old.id = 'old-video';
+  old.innerHTML = `<video src="${cdn('video', 1)}"></video>`;
+  document.getElementById('grid').prepend(old);
+}
+if (S.staleGate) gate();
+if (S.prePending) {
+  const busy = document.createElement('flow-video-tile');
+  busy.innerHTML = '<flow-pending-tile><div class="loading-percentage">70%</div></flow-pending-tile>';
+  document.getElementById('grid').prepend(busy);
+}
+</script>

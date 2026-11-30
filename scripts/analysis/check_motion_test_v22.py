@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/health':return self.send({'service':'sceneforge-local'})
    if self.path=='/':return self.send(b'<html>Companion fixture</html>','text/html')
    assert self.headers.get('Cookie')=='session=fixture','bridge cookie missing'
-   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':213})
+   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':217,'agent_motion':True,'flexible_result_duration':True})
    if self.path=='/local-api/motion-studio/status':return self.send({'automatic_flow_edit':True})
    if self.path=='/local-api/status':return self.send({'accounts':[{'service':'flow','id':'account','name':'Fixture Flow'}]})
    if self.path=='/local-api/flow/simple/status':return self.send({'selection':selection,'active_request':None,'unresolved':[]})
@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory()as folder:
     subprocess.run(['ffmpeg','-v','error','-y','-ss','1','-i',str(video),'-t','3','-c:v','libx264','-pix_fmt','yuv420p',str(root/'cut.mp4')],check=True)
     return self.send({'id':'cut','duration':3,'width':180,'height':320})
    if self.path=='/local-api/motion-studio/jobs':
+    assert body['motion_mode']=='agent'and body['allow_duration_mismatch']is True
     assert body['clip_id']=='cut'and body['model']=='omni-1.2-flash'and body['confirm_send']is True
     refs=body['references'];assert [r['role']for r in refs]==['person','person','outfit','product','background']
     assert [base64.b64decode(r['data'])for r in refs]==pngs

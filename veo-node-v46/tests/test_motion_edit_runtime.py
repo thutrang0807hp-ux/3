@@ -22,6 +22,11 @@ class RuntimeTests(unittest.TestCase):
     self.assertEqual((site/'gflow_cli/__init__.py').read_text(),'SAMPLE_SDK_UNCHANGED')
     self.assertTrue((target/'Lib/site-packages/gflow_cli/cli_video_edit.py').is_file())
     self.assertFalse((target/'Lib/site-packages/gflow_cli-0.98.0.dist-info').exists())
+    for name in ['_sceneforge_motion_agent.py','api/transports/migrated_video_edit.py','api/transports/_mc_submit_observe.py']:
+     path=target/'Lib/site-packages/gflow_cli'/name
+     compile(path.read_text(encoding='utf8'),str(path),'exec')
+    edit=(target/'Lib/site-packages/gflow_cli/api/transports/migrated_video_edit.py').read_text()
+    self.assertIn("SCENEFORGE_MOTION_AGENT",edit)
     self.assertEqual(module.runtime(root),target)
     self.assertTrue((target/'Lib/site-packages/mcp-2.3.0.dist-info').is_dir())
  def test_incompatible_dependencies_refuse_before_copy_publish(self):

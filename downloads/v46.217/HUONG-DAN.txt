@@ -1,0 +1,9 @@
+SceneForge .217 — Đường Agent cho Motion Test
+
+Tắt app và bản test cũ trước cập nhật. Chạy bộ cập nhật vào đúng thư mục SceneForge hiện có. Mở lại SceneForge rồi chạy Motion Test V2.3 Agent riêng; vẫn dùng tài khoản/profile đã chọn.
+Luồng mới: upload clip + ảnh theo thứ tự bằng SDK gốc → giữ draft → bật Agent → cấu hình Omni 1.2 Flash, aspect nguồn, một video → gửi prompt → tự Approve đúng một lượt mới → theo dõi video mới → tải MP4.
+Chỉ bật cho yêu cầu motion_mode=agent. Các yêu cầu edit/main node cũ không bị tự chuyển đường. Không fallback sau gửi, không tự gửi lại khi lỗi. Không bấm Always approve in project hoặc phê duyệt lượt thứ hai phát sinh.
+Bản test được phép nhận kết quả dài hơn nguồn. Ví dụ nguồn 0,8 giây và đầu ra 4 giây được nhận nguyên file; không kéo chậm/lặp/đệm nguồn. Ghi lại thời lượng và kích thước thực tế. Đường edit cũ vẫn kiểm tra khớp thời lượng/tỉ lệ như trước.
+Giữ prompt người dùng. Bộ gửi Agent không Ctrl+A/Delete làm mất chip; kiểm tra lại đủ clip/ảnh và thứ tự sau chuyển Agent. Thiếu hoặc đổi nguyên liệu thì dừng trước gửi.
+Cài đặt Agent được áp dụng và khôi phục bằng driver SDK 0.108.0 gốc. Runtime Video mẫu không đổi; runtime Motion có fingerprint riêng. Không sửa wheel gốc hoặc cài model mới.
+Đã kiểm thử Chromium với Agent settings/gate/baseline/download SDK gốc và provider giả lập; kiểm thử nguồn ngắn/kết quả dài bằng ffmpeg và CLI con giả lập; kiểm tra đường edit cũ và bản test đều qua. Chưa chạy Flow thật hoặc Windows, chưa kết luận độ bám motion của video thật.

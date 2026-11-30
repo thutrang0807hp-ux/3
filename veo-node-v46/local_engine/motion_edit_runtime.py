@@ -9,7 +9,8 @@ def runtime(data):
  wheel=vendor/'motion-edit'/metadata['wheel']
  if hashlib.sha256(wheel.read_bytes()).hexdigest()!=metadata['sha256']:raise RuntimeError('Runtime Motion Studio sai checksum; chưa gửi Flow.')
  helper=Path(__file__).with_name('motion_upload_wait.py').read_bytes()
- metadata={**metadata,'upload_wait_patch':hashlib.sha256(helper).hexdigest()}
+ agent_helper=Path(__file__).with_name('motion_agent.py').read_bytes()
+ metadata={**metadata,'upload_wait_patch':hashlib.sha256(helper+agent_helper).hexdigest()}
  base=ensure_runtime(data,archive=vendor/'gflow-original.zip').parent
  target=Path(data)/'flow-edit-engine'/(metadata['sha256'][:16]+'-upload-'+metadata['upload_wait_patch'][:10])
  with _LOCK:
@@ -42,7 +43,14 @@ def runtime(data):
    code=edit.read_text(encoding='utf8')
    start=code.index('_PROMPT_TEXT_JS = r"""');end=code.index('\n_CHIP_SELECTORS',start)
    code=code[:start]+'_PROMPT_TEXT_JS = '+repr(PROMPT_TEXT_JS)+'\n'+code[end:]
-   edit.write_text(code,encoding='utf8')
+   hook='    await validate_edit_inputs(request)'
+   pos=code.index(hook,code.index('async def run_video_edit('))
+   code=code[:pos]+'''    import os
+    if os.environ.get('SCENEFORGE_MOTION_AGENT') == '1':
+        from gflow_cli._sceneforge_motion_agent import run_agent_motion
+        return await run_agent_motion(page, request, project_id=project_id, save=save, poll_timeout_s=poll_timeout_s, download=download, on_started=on_started, on_checkpoint=on_checkpoint)
+'''+code[pos:]
+   edit.write_text(code,encoding='utf8');(site/'gflow_cli/_sceneforge_motion_agent.py').write_bytes(agent_helper)
    from .motion_upload_wait import SUBMIT_WAIT_METHOD
    submit=site/'gflow_cli/api/transports/_mc_submit_observe.py'
    code=submit.read_text(encoding='utf8');start=code.index('    async def _await_submit_enabled(');end=code.index('    async def _pre_submit_gate(',start)

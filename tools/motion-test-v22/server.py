@@ -94,7 +94,7 @@ class Lab:
    if not selection.get('available')or selection.get('account_id')!=body.get('account'):raise ValueError('Tài khoản đã đổi/chưa sẵn sàng. Đọc lại tài khoản trước khi tạo.')
    if status.get('active_request')or status.get('unresolved'):raise ValueError('Flow đang chạy hoặc có lượt chưa rõ. Kiểm tra trong SceneForge; không tự gửi lại.')
    key=str(uuid.uuid4());(self.root/'runs'/key).mkdir()
-   row=dict(id=key,request_id='flow-'+str(uuid.uuid4()),room_id='motion-test-'+key,created=time.time(),confirm_upload_terms=body.get('confirm_upload_terms')is True,state='preparing',message='Đang tải/cắt đoạn nguồn; chưa gửi tạo Flow.',source=source,start=start,end=end,references=plan,prompt=prompt,mode=body['mode'],model=body['model'],account={k:v for k,v in selection.items()if k!='token'},settings={'resolution':'720p','aspect':'theo clip nguồn'},rating={},elapsed=0)
+   row=dict(id=key,request_id='flow-'+str(uuid.uuid4()),room_id='motion-test-'+key,created=time.time(),motion_mode='agent',allow_duration_mismatch=True,confirm_upload_terms=body.get('confirm_upload_terms')is True,state='preparing',message='Đang tải/cắt đoạn nguồn; chưa gửi tạo Flow.',source=source,start=start,end=end,references=plan,prompt=prompt,mode=body['mode'],model=body['model'],account={k:v for k,v in selection.items()if k!='token'},settings={'resolution':'720p','aspect':'theo clip nguồn'},rating={},elapsed=0)
    self.save(row);self.active=key
    threading.Thread(target=self.execute,args=(row,selection['token']),daemon=True).start();return row
  def execute(self,row,token):
@@ -111,7 +111,7 @@ class Lab:
    for ref in row['references']:
     meta,file=self.asset(ref['asset']);refs.append({'role':ref['role'],'mime_type':meta['mime'],'data':base64.b64encode(file.read_bytes()).decode()})
    row.update(state='submitting',message='Đang gửi clip + ảnh theo vai trò + prompt. Không tự gửi lại.');self.save(row);submitted=True
-   record=self.bridge.call('/local-api/motion-studio/jobs',{'request_id':row['request_id'],'room_id':row['room_id'],'scene_id':'test','part':'a','clip_id':clip['id'],'prompt':row['prompt'],'references':refs,'model':row['model'],'confirm_upload_terms':row.get('confirm_upload_terms',False),'confirm_send':True,'selection_token':token})
+   record=self.bridge.call('/local-api/motion-studio/jobs',{'request_id':row['request_id'],'room_id':row['room_id'],'scene_id':'test','part':'a','clip_id':clip['id'],'prompt':row['prompt'],'references':refs,'model':row['model'],'motion_mode':'agent','allow_duration_mismatch':True,'confirm_upload_terms':row.get('confirm_upload_terms',False),'confirm_send':True,'selection_token':token})
    self.apply(row,record)
    for _ in range(400):
     if row['state']in ('done','failed','unknown','missing'):break
@@ -177,7 +177,7 @@ def serve(lab,port=0,open_browser=True):
      if not status.get('automatic_flow_edit'):raise ValueError('Companion chưa hỗ trợ video edit. Cần bản có Motion video edit (.208 trở lên).')
      try:support=lab.bridge.call('/local-api/motion-studio/upload-support')
      except Exception:raise ValueError('Cần cập nhật companion SceneForge .213 để xử lý hộp thoại upload; bản test riêng không tự sửa file app.')from None
-     if not support.get('upload_dialog_wait'):raise ValueError('Companion chưa hỗ trợ xử lý hộp thoại upload (.213).')
+     if not support.get('agent_motion')or not support.get('flexible_result_duration'):raise ValueError('Cần companion .217 để dùng clip + ảnh qua Agent và nhận video khác thời lượng nguồn.')
      return self.respond({'url':url,'status':status})
     if path=='/api/accounts':
      status=lab.bridge.call('/local-api/status');flow=lab.bridge.call('/local-api/flow/simple/status');return self.respond({'accounts':[a for a in status.get('accounts',[])if a.get('service')=='flow'],'flow':flow})
@@ -208,7 +208,7 @@ if __name__=='__main__':
  for row in lab.history():
   if row['state']not in ('done','failed','unknown','missing'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.2: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.3 Agent: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()
