@@ -1,6 +1,6 @@
-# Motion Studio Test V2.4.4 — Một tin nhắn
+# Motion Studio Test V2.4.5 — Một tin nhắn
 
-Đóng test cũ, giữ SceneForge companion .221 đang chạy, mở SceneForge-Motion-Test-V2.4.4-Single-Message.exe. Không cần cài lại companion. Công cụ dùng chung tài khoản và lịch sử với bản test trước; không sửa file app.
+Đóng test cũ, giữ SceneForge companion .221 đang chạy, mở SceneForge-Motion-Test-V2.4.5-Single-Message.exe. Không cần cài lại companion. Công cụ dùng chung tài khoản và lịch sử với bản test trước; không sửa file app.
 
 Chọn video nguồn, đoạn cần mô phỏng và ảnh theo vai trò. Mặc định Motion · 1 tin nhắn tạo một prompt gồm yêu cầu mô phỏng chuỗi hành động, thứ tự ảnh R1…Rn, vai trò/đối tượng và mô tả riêng. Có thể sửa prompt hoặc dùng Custom. Không có lượt phân tích riêng; server từ chối analysis_prompt khác rỗng.
 

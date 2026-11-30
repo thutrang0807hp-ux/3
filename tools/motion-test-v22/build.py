@@ -5,13 +5,13 @@ import hashlib,io,json,struct,sys,zipfile
 from pathlib import Path
 import dnfile
 ROOT=Path(__file__).resolve().parents[2];HERE=Path(__file__).resolve().parent
-OUT=ROOT/'downloads/motion-test-v244';NAME='SceneForge-Motion-Test-V2.4.4-Single-Message.exe'
+OUT=ROOT/'downloads/motion-test-v245';NAME='SceneForge-Motion-Test-V2.4.5-Single-Message.exe'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def main():
  entries={n:(HERE/n).read_bytes()for n in ['server.py','app.js','index.html','template-v22.txt','README.md','START-MOTION-TEST.cmd']}
  script=b'\xef\xbb\xbf'+(HERE/'start.ps1').read_bytes();entries['start.ps1']=script;entries['apply_update.ps1']=script
  assert b'Copy-Item'not in script and b'provision.py'not in script and b'apply_update'not in script
- manifest={'name':'Motion Studio Test V2.4.4 Single Message','standalone':True,'requires_running_sceneforge':True,'uses_existing_python_read_only':True,'modifies_main_app_files':False,'live_flow_tested':False,'windows_launcher_tested':False,'files':[{'path':n,'sha256':sha(b),'bytes':len(b)}for n,b in entries.items()]}
+ manifest={'name':'Motion Studio Test V2.4.5 Single Message','standalone':True,'requires_running_sceneforge':True,'uses_existing_python_read_only':True,'modifies_main_app_files':False,'live_flow_tested':False,'windows_launcher_tested':False,'files':[{'path':n,'sha256':sha(b),'bytes':len(b)}for n,b in entries.items()]}
  entries['package.json']=json.dumps(manifest,ensure_ascii=False,indent=2).encode()
  buffer=io.BytesIO()
  with zipfile.ZipFile(buffer,'w',zipfile.ZIP_DEFLATED)as z:
@@ -28,7 +28,7 @@ def main():
   assert z.testzip()is None
   for item in manifest['files']:assert sha(z.read(item['path']))==item['sha256']
  OUT.mkdir(exist_ok=True)
- for name,b in [(NAME,bytes(data)),('SceneForge-Motion-Test-V2.4.4-Single-Message.zip',payload)]:
+ for name,b in [(NAME,bytes(data)),('SceneForge-Motion-Test-V2.4.5-Single-Message.zip',payload)]:
   p=OUT/name
   if p.exists():assert p.read_bytes()==b,'Do not overwrite a published build'
   p.write_bytes(b);p.with_suffix(p.suffix+'.sha256').write_text(sha(b)+'  '+name+'\n')
