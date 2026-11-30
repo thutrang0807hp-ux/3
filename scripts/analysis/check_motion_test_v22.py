@@ -91,6 +91,8 @@ with tempfile.TemporaryDirectory()as folder:
   assert page.locator('#analysisPrompt').count()==0
   text=page.locator('#prompt').input_value()
   assert 'Tạo đúng 1 video' in text and 'credit'not in text and 'Omni'not in text
+  assert all(term in text for term in ['bố trí không gian','phối cảnh','chuyển động máy rất nhỏ','trạng thái cuối','khói','trong video nguồn','chữ quảng cáo','thương hiệu'])
+  assert 'trong xe'not in text and 'trên đùi'not in text
   assert 'R1 / Image 1' in text and 'R5 / Image 5' in text and 'Preserve genuine label' in text
   page.locator('#prompt').fill('CUSTOM ONE MESSAGE')
   page.locator('[data-group="product"] [data-description]').fill('Product note updated')
