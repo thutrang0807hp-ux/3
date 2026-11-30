@@ -78,6 +78,16 @@ async def main():
    assert result.local_path.read_bytes()==raw and result.status.media_id
    assert any('Omni 1.2 Flash'in str(s)for s in log['saves']),log
    captured=json.loads((root/'agent-state.json').read_text());assert [r['role']for r in captured['attachment_observations']['reference_bindings']]==['person','product']
+   scenario['mirrors']=True
+   await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=20,download=True,on_started=None)
+   assert (await page.evaluate('log'))['approvals']==1,'hidden/nested duplicate blocked the single real gate'
+   scenario.pop('mirrors')
+   scenario['gateTitle']='Would you like me to kick off this 1 video generation, costing 60 credits?'
+   try:await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=10,download=True,on_started=None)
+   except Exception as e:assert '12 credit' in str(e),str(e)
+   else:raise AssertionError('60 credits approved')
+   assert (await page.evaluate('log'))['approvals']==0
+   scenario.pop('gateTitle')
    # A dropped attachment must fail before sending or spending.
    original_prepare=prepare
    async def dropped(*args,**kw):

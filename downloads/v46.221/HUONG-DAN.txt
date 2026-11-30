@@ -1,0 +1,6 @@
+SceneForge .221 — tự duyệt đúng 1 video, 12 credit
+
+Tắt SceneForge và test, cài bản cập nhật vào đúng thư mục app rồi mở lại. Giữ test 2.4.2 hiện tại.
+Chỉ bấm Approve khi hộp hiện tại ghi đúng một video và đúng 12 credit. Không chọn Always approve in project. Giá khác hoặc không xác định thì dừng. Một đề nghị mới sau khi đã duyệt vẫn bị chặn.
+Bỏ qua hộp ẩn và wrapper lồng trùng khi đếm xác nhận. Giữ nguyên uploader, thứ tự ảnh, prompt, model và đường nhận video của .220. Không tự gửi lại lượt cũ.
+Kiểm thử Chromium với trang giả lập; chưa xác minh trên Flow thật hoặc Windows.

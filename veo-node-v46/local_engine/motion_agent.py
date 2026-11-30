@@ -74,7 +74,26 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
   await field.evaluate("e=>e.setAttribute('data-sf-motion-agent','active')")
   return '[data-sf-motion-agent="active"]'
 
+ # This CLI owns one page/job. Restore SDK selectors on every exit.
+ original_gate_selectors={key:getattr(agent,key)for key in ('LIVE_GATE','APPROVE_ROW','REJECT_ROW')}
+ visible_row="div[role='radio'].option-row:not(.read-only):visible"
+ # Hidden mirrors and outer wrappers must not count as another credit request.
+ agent.LIVE_GATE=f"flow-permission-message:visible:has({visible_row}):not(:has(flow-permission-message {visible_row}))"
+ agent.APPROVE_ROW=original_gate_selectors['APPROVE_ROW']+':visible'
+ agent.REJECT_ROW=original_gate_selectors['REJECT_ROW']+':visible'
+
  class BoundAgent(agent.AgentOnlyComposer):
+  async def _approve_gate(self,p,baseline_gates):
+   gate=p.locator(agent.LIVE_GATE).nth(baseline_gates)
+   title=await gate.locator(agent.GATE_TITLE).first.inner_text()
+   credits=agent.gate_quoted_credits(title)
+   observed['credit_gate']={'title':title,'credits':credits,'visible_live_gates':await p.locator(agent.LIVE_GATE).count()}
+   await capture('credit_confirmation')
+   if agent.gate_quotes_more(title,1)is not False or credits!=12:
+    raise UiSelectorDriftError(detail=f'Chỉ tự duyệt đúng 1 video, 12 credit; đề nghị hiện tại: {title}. Chưa bấm Approve.')
+   # The SDK clicks only Approve, then verifies it became read-only.
+   # Its existing one-approval-per-run guard still blocks a genuine second request.
+   await super()._approve_gate(p,baseline_gates)
   async def _submit(self,p,directive):
    # Upstream _submit Ctrl+A/Delete would remove our material chips. Preserve them.
    with nothing_submitted():
@@ -187,4 +206,7 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
  except BaseException:
   await capture(phase);raise
  finally:
-  if snapshot is not None:await agent._restore_quietly(composer,page,snapshot)
+  try:
+   if snapshot is not None:await agent._restore_quietly(composer,page,snapshot)
+  finally:
+   for key,value in original_gate_selectors.items():setattr(agent,key,value)

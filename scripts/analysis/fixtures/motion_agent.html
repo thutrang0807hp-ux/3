@@ -75,7 +75,7 @@ function videoTile(n) {
 // Measured title (#988, en): count first, credits last. `titleLag` renders it late.
 function gateTitle(quoted) {
   return S.gateTitle !== undefined ? S.gateTitle
-    : `Would you like me to kick off this ${quoted || S.quoted || 1} video generation, costing 10 credits?`;
+    : `Would you like me to kick off this ${quoted || S.quoted || 1} video generation, costing 12 credits?`;
 }
 function gate(quoted) {
   const m = document.createElement('flow-permission-message');
@@ -94,6 +94,7 @@ function gate(quoted) {
   };
   rows[2].onclick = () => { answer(); window.log.rejections++; };
   document.getElementById('chat').appendChild(m);
+  if(S.mirrors){const hidden=m.cloneNode(true);hidden.style.display='none';m.after(hidden);const outer=document.createElement('flow-permission-message');m.before(outer);outer.append(m);}
 }
 function produce() {
   setSubmit(true);
