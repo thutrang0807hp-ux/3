@@ -1,13 +1,13 @@
-# Motion Studio Test V2.4.9
+# Motion Studio Test V2.4.10
 
-Giữ companion SceneForge .225. Đóng test cũ rồi mở SceneForge-Motion-Test-V2.4.9-Single-Message.exe. Không cần cài lại app. Dùng ZIP bằng cách giải nén và chạy START-MOTION-TEST.cmd.
+Cài companion .226 vào thư mục app hiện có sau khi tắt app/test, mở lại SceneForge rồi chạy test 2.4.10. ZIP thay thế: giải nén và chạy START-MOTION-TEST.cmd. Cần .226 để hàng đợi được dọn sau khi dừng.
 
-Prompt Motion mặc định được phục hồi đúng từ 2.4.6, tự ghép R1…Rn và ghi chú riêng. Prompt không ghi tên model hoặc giá credit. Cấu hình Agent trên Flow được giữ nguyên; giữ xác nhận trước khi tạo là Luôn luôn. Phần mềm vẫn chỉ tự Approve đúng một video, 12 credit.
+Prompt mặc định yêu cầu tạo một video mới dùng nguồn làm mẫu hành động và ảnh làm mẫu ngoại hình theo vai trò R1…Rn. Không ép thời lượng đầu ra bằng đoạn cut ngắn; dùng thời lượng/độ phân giải hợp lệ theo cấu hình hiện tại. Giữ tốc độ tự nhiên, không lặp hoặc kéo chậm lấp thời lượng. Không tự thêm khói hoặc hiệu ứng. Prompt không ghi model hoặc giá. Không bảo đảm prompt khắc phục giới hạn đầu vào của provider.
 
-Nút Dừng / Hủy lượt này áp dụng cho lượt đang xem, không phải mọi tác vụ. Nếu chưa gửi job tạo: đánh dấu hủy và worker không gửi job sau đó. Nếu đang gửi/chờ Agent: gửi lệnh stop hiện có của companion bằng một kết nối độc lập để không bị khóa sau yêu cầu upload/poll chậm. Companion hủy task và dừng CLI. Worker vẫn giữ chỗ đến khi thoát, không tự tạo lượt khác. Giao diện hiển thị Đang dừng cho đến khi trạng thái kết thúc.
+Cấu hình Agent trên Flow giữ nguyên; giữ xác nhận trước khi tạo là Luôn luôn. Phần mềm vẫn chỉ tự Approve đúng một video, 12 credit. Không đổi uploader, thứ tự ảnh hoặc đường download.
 
-Dừng trong app không bảo đảm hủy tác vụ đã gửi lên Flow hoặc hoàn credit. Lượt sau gửi giữ trạng thái backend trả về, có thể unknown để kiểm tra hoặc xác nhận tạo mới riêng. Không tự đánh dấu đã hủy trên Flow. Nếu kết quả đã hoàn thành thì giữ kết quả. Lượt done/failed/unknown/cancelled không bị stop lần nữa.
+Dừng/Hủy ngăn gửi job khi còn chuẩn bị; nếu đã gửi, gọi lệnh dừng companion bằng kết nối độc lập. Companion .226 luôn dọn slot active trong finally ngay cả khi thu dọn pipe lỗi. Khi đọc một lượt có slot cũ, chỉ nhả slot nếu task đã kết thúc/không còn; không nhả task còn chạy. Giữ unknown và mọi bằng chứng, không kết luận đã hủy trên Flow hoặc hoàn credit.
 
-Giữ upload, thứ tự/vai trò ảnh, đường gửi Agent và nhận/download video. Lịch sử và đầu vào cũ không bị xóa. Lượt cancelled trước gửi không bị khôi phục thành unknown khi mở lại.
+Nếu lượt cũ đã dừng nhưng còn unknown: bấm Tạo lượt mới, giữ lịch sử cũ và xác nhận. Bản test đối soát lệnh dừng cho đúng lượt đó nếu companion còn ghi nó active, rồi mới xin quyền tạo mới. Không tác động lượt active khác và không tự gửi lại request cũ.
 
-Kiểm thử: chặn source, đua với POST job, dừng khi đang chạy, stop lặp không gửi job mới; kiểm thử Chromium bấm stop qua API với companion giả lập, nhận unknown và mở lại nút tạo, giữ lịch sử/kết quả. Chưa chạy trên Flow thật/Windows.
+Kiểm thử: child process thật bị hủy, giả lập lỗi thu dọn pipe vẫn nhả hàng đợi; live task không bị nhả; sau xác nhận có thể tạo và nhận kết quả mới; nguyên liệu/prompt được giữ; kiểm thử UI/stop qua companion giả lập. Chưa thử Flow thật/Windows.

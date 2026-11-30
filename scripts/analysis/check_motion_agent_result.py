@@ -79,6 +79,41 @@ async def main():
   await engine.allow_new('flow-strict-fixture',body_review)
   assert len(f.ledger.metadata('flow-strict-fixture')['review_events'])==1
   assert engine.owned('flow-strict-fixture','motion-test-room')['engine_diagnostics']==before['engine_diagnostics']
+  # Reproduce an orphaned active slot after its task ended: only local bookkeeping
+  # is retired; the unknown record/result/diagnostics remain unchanged.
+  f.active='flow-strict-fixture';f.tasks[f.active]=f.task
+  engine.owned('flow-strict-fixture','motion-test-room');assert f.active is None
+  # A real live task must never be retired by reconciliation.
+  f.active='flow-strict-fixture';real_task=f.task
+  live=asyncio.create_task(asyncio.sleep(30));f.tasks[f.active]=live
+  engine.owned('flow-strict-fixture','motion-test-room');assert f.active=='flow-strict-fixture'
+  live.cancel();await asyncio.gather(live,return_exceptions=True)
+  engine.owned('flow-strict-fixture','motion-test-room');assert f.active is None
+  # Cancel a real child process while pipe draining raises. Cleanup must still
+  # retire the queue slot so an explicitly confirmed new request can run.
+  (repo/'child.py').write_text("import pathlib,time;pathlib.Path('running-marker').write_text('1');time.sleep(120)")
+  processes=[]
+  async def launch_broken_drain(*a,**kw):
+   process=await launch(*a,**kw)
+   if a[1:3]==('-m','gflow_cli'):
+    async def broken():raise RuntimeError('pipe already being read')
+    process.communicate=broken;processes.append(process)
+   return process
+  with patch.object(asyncio,'create_subprocess_exec',launch_broken_drain):
+   await engine.submit({**body,'request_id':'flow-stop-fixture','analysis_prompt':''})
+   for _ in range(300):
+    if(repo/'running-marker').exists():break
+    await asyncio.sleep(.02)
+   assert(repo/'running-marker').exists()
+   await f.stop('fixture stop')
+  assert f.active is None and 'flow-stop-fixture'not in f.tasks and not f.busy()
+  assert engine.owned('flow-stop-fixture','motion-test-room')['state']=='unknown'
+  await asyncio.wait_for(processes[0].wait(),5)
+  await engine.allow_new('flow-stop-fixture',body_review)
+  (repo/'child.py').write_text(CLI)
+  await engine.submit({**body,'request_id':'flow-after-stop-fixture','analysis_prompt':''});await f.task
+  assert engine.owned('flow-after-stop-fixture','motion-test-room')['state']=='done'
+
 
  print('PASS 0.8s source stays unchanged; 4s Agent result probed/downloaded/accepted; same result rejected for strict edit; exact source/ref/prompt passed to owned CLI fixture; no live Flow')
 asyncio.run(main())

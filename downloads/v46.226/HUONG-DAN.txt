@@ -1,0 +1,7 @@
+SceneForge .226 — dọn hàng đợi khi dừng Motion
+
+Tắt SceneForge/test, cài .226 vào đúng thư mục app; mở lại và dùng test 2.4.10.
+Đảm bảo xóa slot active trong finally kể cả khi đọc nốt stdout/stderr lỗi hoặc hết thời gian. Chỉ đối soát slot cũ khi task của nó đã kết thúc/không còn; task còn sống không bị nhả. Giữ unknown và lịch sử, không ghi đã hủy trên Flow hoặc chưa tốn credit.
+Lượt cũ đã dừng: bấm Tạo lượt mới, giữ lịch sử cũ rồi xác nhận. Test mới chỉ đối soát đúng lượt bị dừng đang chặn, không tác động lượt khác. Không tự gửi lại ID cũ.
+Prompt test 2.4.10 yêu cầu tạo video mới tham khảo chuyển động nguồn và ảnh theo vai trò, không ép thời lượng đầu ra bằng cut ngắn. Không bảo đảm vượt giới hạn đầu vào provider.
+Đã kiểm thử child process thật bị hủy cùng lỗi pipe-drain giả lập, hàng đợi nhả, live task được giữ, tạo lượt mới có xác nhận và nhận video giả lập. Chưa xác minh Flow thật/Windows.

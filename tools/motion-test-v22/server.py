@@ -85,6 +85,8 @@ class Lab:
   if body.get('confirm_new_request')is not True or body.get('acknowledge_possible_prior_charge')is not True:raise ValueError('Cần xác nhận tạo mới có thể tốn thêm credit.')
   if self.active:raise ValueError('Đang có lượt chạy thật, chưa gửi thêm.')
   row=self.get(key);status=self.bridge.call('/local-api/flow/simple/status')
+  if status.get('active_request')==row['request_id']and row.get('cancel_requested'):
+   self.control_stop(row);status=self.bridge.call('/local-api/flow/simple/status')
   if status.get('active_request'):raise ValueError('Flow đang xử lý một lượt; chưa gửi thêm.')
   record=self.bridge.call('/local-api/motion-studio/jobs/'+row['request_id']+'/allow-new',{'room_id':row['room_id'],'confirm_new_request':True,'acknowledge_possible_prior_charge':True,'selection_token':status.get('selection',{}).get('token')})
   row['record']=record;row['new_request_authorized']=True;self.save(row);return self.blockers()
@@ -238,6 +240,7 @@ def serve(lab,port=0,open_browser=True):
      try:support=lab.bridge.call('/local-api/motion-studio/upload-support')
      except Exception:raise ValueError('Cần cập nhật companion SceneForge .213 để xử lý hộp thoại upload; bản test riêng không tự sửa file app.')from None
      if not support.get('agent_motion')or not support.get('flexible_result_duration'):raise ValueError('Cần companion .217 để dùng clip + ảnh qua Agent và nhận video khác thời lượng nguồn.')
+     if not support.get('settled_motion_stop'):raise ValueError('Cần companion .226 để cập nhật hàng đợi sau khi dừng Motion.')
      if not support.get('existing_agent_defaults'):raise ValueError('Cần companion .225 để gửi trực tiếp với cấu hình Agent đã chọn trên Flow.')
      if not support.get('explicit_new_request'):raise ValueError('Cần companion .220 để xác nhận lượt mới trực tiếp trong bản test.')
      return self.respond({'url':url,'status':status})
@@ -273,7 +276,7 @@ if __name__=='__main__':
  for row in lab.history():
   if row['state']not in ('done','failed','unknown','missing','cancelled'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.9 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.10 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()

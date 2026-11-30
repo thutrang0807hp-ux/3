@@ -42,3 +42,24 @@ for stage in ('source','job','running'):
   else:assert saved['state']=='unknown'and len(jobs)==1 and stops
   prior=len(stops);lab.stop(row['id']);assert len(stops)==prior
 print('PASS cancellation before dispatch, during POST, and running; no later generation, unknown preserved, terminal stop idempotent')
+# A stopped unknown run may have an orphaned active slot in companion. Explicit
+# allow-new must reconcile only that same run; a different live run remains blocked.
+with tempfile.TemporaryDirectory()as d:
+ lab=m.Lab(Path(d));key='11111111-1111-4111-8111-111111111111';(lab.root/'runs'/key).mkdir()
+ row={'id':key,'request_id':'flow-stopped','room_id':'motion-test-'+key,'created':time.time(),'mode':'Motion1','state':'unknown','cancel_requested':True}
+ lab.save(row);remote={'active':'flow-stopped'};stops=[]
+ class QueueBridge:
+  def call(self,path,body=None):
+   if path=='/local-api/flow/simple/status':return {'active_request':remote['active'],'selection':{'token':'token'},'unresolved':[]}
+   if path.endswith('/allow-new'):return {'state':'unknown','saved_video_review':{'allow_new_generation':True}}
+   raise AssertionError(path)
+ lab.bridge=QueueBridge()
+ def cleanup(row):stops.append(row['request_id']);remote['active']=None;return {'state':'unknown'}
+ lab.control_stop=cleanup;ack={'confirm_new_request':True,'acknowledge_possible_prior_charge':True}
+ lab.allow_new(key,ack);assert remote['active']is None and stops==['flow-stopped']
+ remote['active']='flow-other';before=len(stops)
+ try:lab.allow_new(key,ack)
+ except ValueError:pass
+ else:raise AssertionError('different active run bypassed')
+ assert len(stops)==before
+print('PASS explicit new-request reconciliation targets stopped run only; other active run blocked')

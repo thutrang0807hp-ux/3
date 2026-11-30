@@ -17,9 +17,20 @@ def json_result(text):
 
 class MotionFlow:
  def __init__(self,sources,flow):self.sources,self.flow=sources,flow
+ def reconcile_inactive(self,rid):
+  f=self.flow
+  if f.active!=rid:return
+  task=f.tasks.get(rid)or f.task
+  if task is not None and not task.done():return
+  # Only retire a local slot whose task is absent/done; remote outcome stays intact.
+  row=f.lookup(rid)
+  if row['state']not in ('done','failed','unknown','missing'):
+   f.ledger.finish(rid,'unknown');f.ledger.set_metadata(rid,{'phase':'unknown','message':'Tiến trình trong app đã dừng; kết quả Flow chưa được xác minh.'})
+  f.active=None;f.tasks.pop(rid,None);f.pinned_account=None;f.pinned_room=None;f.sent=False
  def owned(self,rid,room):
   self.flow.valid_id(rid);meta=self.flow.ledger.metadata(rid)
   if not meta.get('motion_edit')or meta.get('room_id')!=room:raise HTTPException(404,'Lượt chỉnh clip không thuộc phòng này.')
+  self.reconcile_inactive(rid)
   analysis=self.flow.root/(rid+'.motion')/'motion-analysis.txt'
   return {**self.flow.lookup(rid),'upload_dialog':meta.get('upload_dialog'),'motion_analysis':analysis.read_text(encoding='utf8')[:16000]if analysis.is_file()else None}
  async def allow_new(self,rid,body):
@@ -27,6 +38,7 @@ class MotionFlow:
   if body.get('confirm_new_request')is not True or body.get('acknowledge_possible_prior_charge')is not True:
    raise HTTPException(400,'Cần xác nhận lượt mới có thể tốn thêm credit; lượt cũ chưa được đối soát.')
   async with f.gate:
+   self.owned(rid,body.get('room_id'))
    if f.busy():raise HTTPException(409,'Có lượt đang chạy thật; chưa cho phép gửi thêm.')
    record=self.owned(rid,body.get('room_id'));meta=f.ledger.metadata(rid)
    if not str(meta.get('room_id','')).startswith('motion-test-'):raise HTTPException(409,'Chỉ mở lượt mới cho lịch sử của công cụ test.')
@@ -179,13 +191,21 @@ class MotionFlow:
    f.ledger.set_metadata(rid,{'message':message,'generation_not_started':not started,'phase':'unknown'if started else'failed'});f.state='unknown'if started else'failed';f.message=message
    if isinstance(error,asyncio.CancelledError):raise
   finally:
-   if process and process.returncode is None:process.kill();await process.communicate()
-   f.active=None;f.tasks.pop(rid,None);f.pinned_account=None;f.pinned_room=None;f.sent=False
+   try:
+    if process and process.returncode is None:
+     try:process.kill()
+     except ProcessLookupError:pass
+     try:await asyncio.wait_for(process.communicate(),5)
+     except Exception:pass
+   finally:
+    # A pipe-drain failure must never strand the active queue slot after cancel.
+    f.tasks.pop(rid,None)
+    if f.active==rid:f.active=None;f.pinned_account=None;f.pinned_room=None;f.sent=False
 
 def install_motion_flow(app,sources,flow):
  service=MotionFlow(sources,flow);sources.flow_edit_available=True
  @app.get('/local-api/motion-studio/upload-support')
- async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':225,'existing_agent_defaults':True,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
+ async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':226,'settled_motion_stop':True,'existing_agent_defaults':True,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
  @app.post('/local-api/motion-studio/jobs')
  async def submit(body:dict):return await service.submit(body)
  @app.get('/local-api/motion-studio/jobs/{rid}')

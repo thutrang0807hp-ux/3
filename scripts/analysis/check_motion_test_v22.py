@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/health':return self.send({'service':'sceneforge-local'})
    if self.path=='/':return self.send(b'<html>Companion fixture</html>','text/html')
    assert self.headers.get('Cookie')=='session=fixture','bridge cookie missing'
-   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':217,'agent_motion':True,'flexible_result_duration':True,'existing_agent_defaults':True,'two_turn_prompt':True,'explicit_new_request':True})
+   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':226,'settled_motion_stop':True,'agent_motion':True,'flexible_result_duration':True,'existing_agent_defaults':True,'two_turn_prompt':True,'explicit_new_request':True})
    if self.path=='/local-api/motion-studio/status':return self.send({'automatic_flow_edit':True})
    if self.path=='/local-api/status':return self.send({'accounts':[{'service':'flow','id':'account','name':'Fixture Flow'}]})
    if self.path=='/local-api/flow/simple/status':return self.send({'selection':selection,'active_request':None,'unresolved':unresolved})
@@ -101,8 +101,8 @@ with tempfile.TemporaryDirectory()as folder:
   page.locator('#mode').select_option('Motion1')
   assert page.locator('#analysisPrompt').count()==0
   text=page.locator('#prompt').input_value()
-  assert 'Tạo đúng 1 video' in text and 'credit'not in text and 'Omni'not in text
-  assert 'chuỗi hành động' in text and 'Không bịa động tác' in text
+  assert 'Tạo 1 video mới' in text and 'credit'not in text and 'Omni'not in text
+  assert 'Không ép thời lượng đầu ra' in text and 'độ phân giải hợp lệ' in text
   assert 'R1 / Image 1' in text and 'R5 / Image 5' in text and 'Preserve genuine label' in text
   page.locator('#prompt').fill('CUSTOM ONE MESSAGE')
   page.locator('[data-group="product"] [data-description]').fill('Product note updated')
