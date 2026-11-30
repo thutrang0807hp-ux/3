@@ -1,6 +1,6 @@
-# Motion Studio Test V2.4.3 — Một tin nhắn
+# Motion Studio Test V2.4.4 — Một tin nhắn
 
-Đóng test cũ, giữ SceneForge companion .221 đang chạy, mở SceneForge-Motion-Test-V2.4.3-Single-Message.exe. Không cần cài lại companion. Công cụ dùng chung tài khoản và lịch sử với bản test trước; không sửa file app.
+Đóng test cũ, giữ SceneForge companion .221 đang chạy, mở SceneForge-Motion-Test-V2.4.4-Single-Message.exe. Không cần cài lại companion. Công cụ dùng chung tài khoản và lịch sử với bản test trước; không sửa file app.
 
 Chọn video nguồn, đoạn cần mô phỏng và ảnh theo vai trò. Mặc định Motion · 1 tin nhắn tạo một prompt gồm yêu cầu mô phỏng chuỗi hành động, thứ tự ảnh R1…Rn, vai trò/đối tượng và mô tả riêng. Có thể sửa prompt hoặc dùng Custom. Không có lượt phân tích riêng; server từ chối analysis_prompt khác rỗng.
 
@@ -11,3 +11,5 @@ Companion .221 chỉ tự Approve đúng một video, 12 credit; không chọn A
 ZIP thay thế: giải nén rồi chạy START-MOTION-TEST.cmd. Đóng công cụ cũ trước khi mở bản mới vì dùng chung mutex và thư mục lịch sử.
 
 Đã kiểm thử trình duyệt với companion giả lập: prompt một tin chứa đủ role mapping/ghi chú; không có analysis_prompt; sửa tay được giữ; nguyên liệu, kết quả, tiến độ và lịch sử hoạt động. Chưa thử Flow thật/Windows hoặc đánh giá chất lượng video.
+
+Launcher 2.4.4 kiểm tra tiêu đề phiên đang giữ mutex. Đúng 2.4.4 thì mở lại; bản cũ thì gọi API đóng có kiểm tra active, đợi nhả mutex rồi chạy code trong chính thư mục launcher mới. Không tự kill tiến trình. Chưa kiểm thử PowerShell trên Windows.
