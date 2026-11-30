@@ -63,7 +63,13 @@ with tempfile.TemporaryDirectory()as folder:
  lab=module.Lab(root/'lab');server=module.serve(lab,open_browser=False);threading.Thread(target=server.serve_forever,daemon=True).start();errors=[]
  with sync_playwright()as pw:
   browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=browser.new_page(viewport={'width':1280,'height':1000});page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
-  page.goto('http://127.0.0.1:'+str(server.server_port));page.locator('#companion').fill('http://127.0.0.1:'+str(upstream.server_port));page.locator('#connect').click();expect(page.locator('#connection')).to_contain_text('Sẵn sàng')
+  page.goto('http://127.0.0.1:'+str(server.server_port))
+  lab.bridge.discover=lambda:(_ for _ in ()).throw(ValueError('Không tìm thấy duy nhất một SceneForge đang chạy.'))
+  page.locator('#connect').click();expect(page.locator('#connection')).to_contain_text('Kết nối thất bại: Không tìm thấy')
+  expect(page.locator('#connect')).to_be_enabled();expect(page.locator('#generate')).to_be_disabled();assert not jobs
+  page.locator('#companion').fill('http://127.0.0.1:'+str(upstream.server_port));page.locator('#connect').click();expect(page.locator('#connection')).to_contain_text('Sẵn sàng')
+  expect(page.locator('#connection')).to_contain_text('Đã kết nối http://127.0.0.1:'+str(upstream.server_port))
+  expect(page.locator('#connect')).to_be_enabled()
   page.locator('#videoFile').set_input_files(str(video));page.wait_for_function('document.querySelector("#sourcePreview").duration>0');page.locator('#start').fill('1');page.locator('#end').fill('4')
   page.locator('#addPerson').click()
   for group,raw in zip(['person-1','person-2','outfit','product','background'],pngs):

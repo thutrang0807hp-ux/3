@@ -225,7 +225,7 @@ if __name__=='__main__':
  for row in lab.history():
   if row['state']not in ('done','failed','unknown','missing'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.7 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.8 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()

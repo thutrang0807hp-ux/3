@@ -79,7 +79,18 @@ $('start').oninput=$('end').oninput=rangeChanged;
 action('useWhole',()=>{if(!source||sourceDuration>15)throw Error('Video nguồn vượt giới hạn 15 giây hoặc chưa được đọc. Chọn đoạn thủ công.');$('start').value=0;$('end').value=sourceDuration;rangeChanged();});
 action('previewSegment',async()=>{const start=Number($('start').value),end=Number($('end').value);if(!(start>=0&&end>start&&end<=sourceDuration+.05))throw Error('Mốc đầu/cuối không hợp lệ.');segmentPreview=true;$('sourcePreview').currentTime=start;await $('sourcePreview').play();});$('sourcePreview').ontimeupdate=()=>{if(segmentPreview&&$('sourcePreview').currentTime>=Number($('end').value)){$('sourcePreview').pause();segmentPreview=false;}};
 async function accounts(){const data=await api('accounts',{});selection=data.flow.selection;const rows=data.accounts;$('account').innerHTML=rows.map(a=>'<option value="'+escapeHTML(a.id)+'">'+escapeHTML(a.name||a.email||a.id)+'</option>').join('');if(selection?.account_id)$('account').value=selection.account_id;$('connection').textContent=(selection?.available?'Sẵn sàng: ':'Chưa sẵn sàng: ')+(selection?.account_name||'chưa có tài khoản')+(data.flow.active_request?' · có lượt đang chạy':'');}
-action('connect',async()=>{const data=await api('connect',{url:$('companion').value.trim()});$('companion').value=data.url;connected=true;await accounts();updateReady();});action('accountsRefresh',accounts);action('accountUse',async()=>{await api('account',{id:$('account').value});await accounts();});
+action('connect',async()=>{
+ const button=$('connect'),label=button.textContent;
+ connected=false;updateReady();button.disabled=true;button.textContent='Đang kết nối…';
+ $('connection').textContent=$('companion').value.trim()?'Đang kiểm tra companion đã nhập…':'Đang tự tìm SceneForge trên máy…';
+ try{
+  const data=await api('connect',{url:$('companion').value.trim()});$('companion').value=data.url;
+  await accounts();connected=true;
+  $('connection').textContent='Đã kết nối '+data.url+' · '+$('connection').textContent;
+ }catch(e){
+  connected=false;$('connection').textContent='Kết nối thất bại: '+e.message;throw e;
+ }finally{button.disabled=false;button.textContent=label;updateReady();}
+});action('accountsRefresh',accounts);action('accountUse',async()=>{await api('account',{id:$('account').value});await accounts();});
 async function generate(confirmed=false){
  if(busy||uploading)return;const start=Number($('start').value),end=Number($('end').value),refs=ordered();if(!source||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>sourceDuration+.05||end-start<.2||end-start>15)throw Error('Chọn đoạn nguồn hợp lệ dài 0,2–15 giây.');if(!selection?.available||$('account').value!==selection.account_id)throw Error('Bấm Dùng tài khoản này hoặc đọc lại tài khoản trước.');if(!confirmed&&!confirm('Tạo đúng 1 video '+$('mode').value+' bằng đoạn '+start+'–'+end+' giây + '+refs.length+' ảnh trên '+(selection.account_name||'Flow')+'? Có thể tốn credit.'))return;
  busy=true;updateReady();try{const row=await api('runs',{source:source.id,start,end,references:refs.map(({file,...r})=>r),mode:$('mode').value,model:$('model').value,account:selection.account_id,prompt:$('prompt').value,analysis_prompt:'',confirm_upload_terms:$('autoTerms').checked,confirm:true});currentRun=activeRun=row.id;showRun(row);await history();}catch(e){busy=false;updateReady();await showBlockers().catch(()=>{});throw e;}
