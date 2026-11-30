@@ -53,6 +53,12 @@ async def main():
    await page.evaluate("()=>{document.querySelector('input').onchange=()=>{const d=document.createElement('div');d.setAttribute('role','dialog');d.innerHTML='<p>Confirm you have the rights to use this video upload</p><button>I agree</button>';d.querySelector('button').onclick=()=>{d.remove();fetch('/uploadvideo',{method:'POST',body:'fixture'})};document.body.append(d)}}")
    assert 'uploaded'in await ns['toolbar_upload'](page,str(file),**kwargs)
    assert 'motion.upload_terms_confirmed'in events and len(requests)==2 and len(choices)==3
+   # Actual screenshot: three buttons, an unrelated outer dialog, and no role on the rights modal.
+   await page.set_content('<div role="dialog">Unrelated panel</div><input type="file" id="file">')
+   await page.evaluate("()=>{window.clicked=[];document.querySelector('input').onchange=()=>{const d=document.createElement('section');d.innerHTML='<h2>Rights to use this video</h2><p>Make sure you have the necessary rights to any content or files that you upload.</p><button>Cancel</button><button>I agree, do not show again</button><button>I agree</button>';d.querySelectorAll('button').forEach(b=>b.onclick=()=>{clicked.push(b.textContent);d.remove();fetch('/uploadvideo',{method:'POST',body:'fixture'})});document.body.append(d)}}")
+   assert 'uploaded'in await ns['toolbar_upload'](page,str(file),**kwargs)
+   assert await page.evaluate('clicked')==['I agree, do not show again']
+   assert len(requests)==3 and len(choices)==4
    await page.set_content('<div role="dialog"><p>Login required</p><button>Confirm</button></div>')
    assert not await helper.confirm_known_upload_terms(page)
    assert await page.get_by_role('button',name='Confirm').count()==1

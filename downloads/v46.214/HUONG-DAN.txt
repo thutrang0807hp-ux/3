@@ -1,0 +1,7 @@
+SceneForge .214 — Rights to use this video
+
+Thoát SceneForge và test trước khi cập nhật. Chạy EXE, chọn thư mục app hiện có. Mở lại SceneForge và giữ nguyên test 2.2.1.
+Bật tùy chọn Tự xác nhận hộp quyền upload đã nhận diện. Theo yêu cầu người dùng, khi gặp đúng hộp Rights to use this video/image, ưu tiên nút I agree, do not show again. Nếu không có, dùng nút đồng ý đã nhận diện rõ.
+Tìm hộp theo đúng tiêu đề và vùng chứa các nút, hỗ trợ modal lồng hoặc không gắn role=dialog. Không bấm Cancel, không chọn lại file, không tự tạo thêm lượt. Hộp đăng nhập/lỗi chưa nhận diện vẫn để kiểm tra.
+Chỉ thay helper trong runtime riêng của Motion; giữ nguyên SDK Video mẫu, prompt và dữ liệu dự án. Runtime mới có fingerprint riêng, không dùng cache helper cũ.
+Đã kiểm thử hàm toolbar upload thật của SDK với Chromium và fixture đúng ba nút trong ảnh, modal lồng/thiếu role, xác nhận cùng upload và không bấm hộp đăng nhập. Chưa chạy Windows hoặc Flow thật; chưa bảo đảm xử lý mọi biến thể trên tài khoản thực.

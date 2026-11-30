@@ -28,17 +28,29 @@ async def snapshot(page):
   (folder/'upload-dialog.json').write_text(json.dumps({'at':time.time(),'dialogs':[s[:4000]for s in dialogs[:4]]},ensure_ascii=False),encoding='utf8')
  except Exception:pass
 
+UPLOAD_TITLE=re.compile(r'^Rights to use this (?:video|image)$',re.I)
+async def upload_rights_dialog(page):
+ # The observed Flow modal may be nested in another dialog or lack role=dialog.
+ titles=page.get_by_text(UPLOAD_TITLE).filter(visible=True)
+ if await titles.count()==1:
+  container=titles.first.locator('xpath=ancestor::*[.//button][1]')
+  if await container.count()==1:return container
+ dialogs=page.locator("[role='dialog']:visible")
+ return dialogs.first if await dialogs.count()==1 else None
+
 async def confirm_known_upload_terms(page):
  if os.environ.get('SCENEFORGE_MOTION_CONFIRM_UPLOAD_TERMS')!='1':return False
- dialogs=page.locator("[role='dialog']:visible")
- if await dialogs.count()!=1:return False
- dialog=dialogs.first;text=(await dialog.inner_text()).lower()
- rights=any(t in text for t in ('rights to use','have the rights','own the rights','quyền sử dụng','có quyền','permission to upload'))
+ dialog=await upload_rights_dialog(page)
+ if dialog is None:return False
+ text=(await dialog.inner_text()).lower()
+ rights=any(t in text for t in ('rights to use','have the rights','own the rights','necessary rights','quyền sử dụng','có quyền','permission to upload'))
  upload=any(t in text for t in ('upload','video','image','tải lên','hình ảnh'))
  if not rights or not upload:return False
- buttons=dialog.get_by_role('button',name=re.compile(r'^(?:I agree|I confirm|Agree|Accept|Confirm|Tôi đồng ý|Đồng ý|Xác nhận)$',re.I))
- if await buttons.count()!=1:return False
- if not await buttons.first.is_enabled():return False
+ # Exact observed persistent consent wins over the adjacent one-time I agree.
+ persistent=dialog.get_by_role('button',name=re.compile(r'^I agree,?\s*do not show again$',re.I))
+ if await persistent.count()==1:buttons=persistent
+ else:buttons=dialog.get_by_role('button',name=re.compile(r'^(?:I agree|I confirm|Agree|Accept|Confirm|Tôi đồng ý|Đồng ý|Xác nhận)$',re.I))
+ if await buttons.count()!=1 or not await buttons.first.is_enabled():return False
  await buttons.first.click(timeout=3000)
  event('motion.upload_terms_confirmed');return True
 
@@ -50,7 +62,7 @@ async def wait_for_upload(page,reply,timeout_s,dialogs_before,sent,noun,*,human_
   if now>=deadline:raise TimeoutError()
   try:return await asyncio.wait_for(asyncio.shield(reply),timeout=min(poll_s,deadline-now))
   except TimeoutError:pass
-  try:opened=await page.locator("[role='dialog']").count()>dialogs_before
+  try:opened=await page.locator("[role='dialog']").count()>dialogs_before or await page.get_by_text(UPLOAD_TITLE).filter(visible=True).count()==1
   except Exception:opened=False
   if opened and not sent():
    if not notified:
