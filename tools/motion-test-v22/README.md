@@ -1,13 +1,11 @@
-# Motion Studio Test V2.4.10
+# Motion Studio Test V2.4.11
 
-Cài companion .226 vào thư mục app hiện có sau khi tắt app/test, mở lại SceneForge rồi chạy test 2.4.10. ZIP thay thế: giải nén và chạy START-MOTION-TEST.cmd. Cần .226 để hàng đợi được dọn sau khi dừng.
+Giữ companion .226 đang dùng. Đóng test cũ, chạy SceneForge-Motion-Test-V2.4.11-Single-Message.exe. ZIP thay thế: giải nén và chạy START-MOTION-TEST.cmd.
 
-Prompt mặc định yêu cầu tạo một video mới dùng nguồn làm mẫu hành động và ảnh làm mẫu ngoại hình theo vai trò R1…Rn. Không ép thời lượng đầu ra bằng đoạn cut ngắn; dùng thời lượng/độ phân giải hợp lệ theo cấu hình hiện tại. Giữ tốc độ tự nhiên, không lặp hoặc kéo chậm lấp thời lượng. Không tự thêm khói hoặc hiệu ứng. Prompt không ghi model hoặc giá. Không bảo đảm prompt khắc phục giới hạn đầu vào của provider.
+Prompt Motion mặc định mở đầu nguyên văn đoạn hai bước do người dùng chỉ định: phân tích góc máy/bối cảnh/hành động rồi tạo video mới thay sản phẩm bằng ảnh reference. Toàn bộ hai bước nằm trong cùng một tin nhắn gửi Agent, không có lượt phân tích riêng trong phần mềm.
 
-Cấu hình Agent trên Flow giữ nguyên; giữ xác nhận trước khi tạo là Luôn luôn. Phần mềm vẫn chỉ tự Approve đúng một video, 12 credit. Không đổi uploader, thứ tự ảnh hoặc đường download.
+Sau đoạn bắt buộc là danh sách R1…Rn theo đúng thứ tự ảnh, vai trò và đối tượng gán từ các vùng Người/Trang phục/Sản phẩm/Bối cảnh, kèm mô tả riêng nếu có. Không thêm lại prompt cũ, quy định thời lượng, tên model hoặc giá credit. Câu mở đầu “1 video gốc và 1 ảnh sản phẩm” được giữ nguyên theo yêu cầu kể cả khi có nhiều vùng ảnh. Có thể sửa prompt thủ công; bản sửa tay vẫn được giữ khi đổi đầu vào.
 
-Dừng/Hủy ngăn gửi job khi còn chuẩn bị; nếu đã gửi, gọi lệnh dừng companion bằng kết nối độc lập. Companion .226 luôn dọn slot active trong finally ngay cả khi thu dọn pipe lỗi. Khi đọc một lượt có slot cũ, chỉ nhả slot nếu task đã kết thúc/không còn; không nhả task còn chạy. Giữ unknown và mọi bằng chứng, không kết luận đã hủy trên Flow hoặc hoàn credit.
+Giữ nguyên upload, tài khoản, cấu hình Agent trên web, nút Dừng/Hủy, đối soát hàng đợi và nhận/download MP4 của bản trước. Phần mềm chỉ tự Approve đúng một video, 12 credit. Giữ xác nhận Luôn luôn trên Flow.
 
-Nếu lượt cũ đã dừng nhưng còn unknown: bấm Tạo lượt mới, giữ lịch sử cũ và xác nhận. Bản test đối soát lệnh dừng cho đúng lượt đó nếu companion còn ghi nó active, rồi mới xin quyền tạo mới. Không tác động lượt active khác và không tự gửi lại request cũ.
-
-Kiểm thử: child process thật bị hủy, giả lập lỗi thu dọn pipe vẫn nhả hàng đợi; live task không bị nhả; sau xác nhận có thể tạo và nhận kết quả mới; nguyên liệu/prompt được giữ; kiểm thử UI/stop qua companion giả lập. Chưa thử Flow thật/Windows.
+Kiểm thử giao diện và provider giả lập: nguyên văn đoạn bắt buộc, phân vai/thứ tự/ghi chú ảnh, một tin nhắn không analysis_prompt, sửa tay/reset, dừng và lịch sử. Chưa kiểm chứng Flow thật/Windows hoặc chất lượng video.

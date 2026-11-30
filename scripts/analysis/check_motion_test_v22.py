@@ -101,8 +101,9 @@ with tempfile.TemporaryDirectory()as folder:
   page.locator('#mode').select_option('Motion1')
   assert page.locator('#analysisPrompt').count()==0
   text=page.locator('#prompt').input_value()
-  assert 'Tạo 1 video mới' in text and 'credit'not in text and 'Omni'not in text
-  assert 'Không ép thời lượng đầu ra' in text and 'độ phân giải hợp lệ' in text
+  required_prefix='Tôi đã tải lên 1 video gốc và 1 ảnh sản phẩm.\n\nHãy thực hiện 2 bước giúp tôi:\n\n1. Phân tích chi tiết góc máy, bối cảnh và hành động từng bước của nhân vật trong video gốc.\n2. Sử dụng ảnh sản phẩm đính kèm làm tài liệu tham chiếu (reference), tạo một video mới mô phỏng chính xác bối cảnh, góc máy và chuỗi hành động từ video gốc nhưng thay thế đối tượng/sản phẩm bằng sản phẩm trong ảnh reference.'
+  assert text.startswith(required_prefix+'\n\nPHÂN VAI ẢNH THAM CHIẾU')
+  assert 'credit'not in text and 'Omni'not in text and 'Không ép thời lượng'not in text
   assert 'R1 / Image 1' in text and 'R5 / Image 5' in text and 'Preserve genuine label' in text
   page.locator('#prompt').fill('CUSTOM ONE MESSAGE')
   page.locator('[data-group="product"] [data-description]').fill('Product note updated')
