@@ -1,0 +1,7 @@
+SceneForge .225 — giữ cấu hình Agent trên Flow
+
+Tắt app/test và cài .225. Mở lại app rồi chạy test 2.4.6.
+Đường Agent không gọi apply_defaults, không mở/đọc/đặt lại model, tỷ lệ, x1 hoặc xác nhận, không phục hồi snapshot sau lượt. Giữ cấu hình người dùng đã chọn trên web Flow. Giữ Xác nhận trước khi tạo = Luôn luôn trên web để phần mềm xử lý hộp duyệt từng lượt.
+Prompt mặc định 2.4.6 chỉ yêu cầu công việc và vai trò nguyên liệu; không chỉ định tên model hoặc nhắc giá credit. Phần mềm vẫn kiểm tra đề nghị đúng 1 video, đúng 12 credit ngay trước Approve, không chọn Always approve in project. Không tự gửi lại lượt cũ.
+Uploader và đường nhận/download kết quả giữ nguyên. Tham số model/aspect trong metadata yêu cầu vẫn là gợi ý của đường edit cũ, không phải xác nhận đã đọc cấu hình thực tế Agent. Kết quả có thể khác tỷ lệ/thời lượng clip theo cấu hình trên web.
+Kiểm thử Chromium giả lập đặt apply_defaults/restore_defaults thành lỗi nếu bị gọi: vẫn gửi và nhận video, không lưu đổi settings; giá 60 và phê duyệt thứ hai bị chặn. Chưa xác minh Flow thật hoặc Windows.

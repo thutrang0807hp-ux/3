@@ -14,14 +14,14 @@ if(!$mutex.WaitOne(0)){
   if($port -lt 1 -or $port -gt 65535){throw 'Cổng test cũ không hợp lệ.'}
   $url='http://127.0.0.1:'+$port
   $current=Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 5
-  if($current.Content.Contains('V2.4.5 · Một tin nhắn')){Start-Process $url;exit 0}
+  if($current.Content.Contains('V2.4.6 · Một tin nhắn')){Start-Process $url;exit 0}
   # Older versions share our mutex. Shut down only through their guarded API:
   # it refuses while a job is active. Never kill Python or a Flow browser.
   $match=[regex]::Match($current.Content,"window\.MOTION_TEST_TOKEN='([^']+)'")
   if(!$match.Success){throw 'Không nhận diện được phiên test cũ; không mở lại nhầm phiên.'}
   Invoke-RestMethod -Method Post -Uri ($url+'/api/shutdown') -Headers @{'X-Motion-Test'=$match.Groups[1].Value} -ContentType 'application/json' -Body '{}' -TimeoutSec 5|Out-Null
   if(!$mutex.WaitOne(10000)){throw 'Phiên test cũ chưa thoát; chưa mở bản mới.'}
- }catch{[Windows.Forms.MessageBox]::Show(('Không chuyển được sang bản mới. Phiên cũ có thể đang xử lý lượt; không tự ngắt. '+$_.Exception.Message),'Motion Studio Test V2.4.5')|Out-Null;exit 1}
+ }catch{[Windows.Forms.MessageBox]::Show(('Không chuyển được sang bản mới. Phiên cũ có thể đang xử lý lượt; không tự ngắt. '+$_.Exception.Message),'Motion Studio Test V2.4.6')|Out-Null;exit 1}
 }
 
 try{
@@ -48,5 +48,5 @@ try{
  $out=$process.StandardOutput.ReadToEndAsync();$err=$process.StandardError.ReadToEndAsync()
  $process.WaitForExit();[IO.File]::WriteAllText((Join-Path $data 'launcher.log'),$out.Result+"`r`n"+$err.Result)
  if($process.ExitCode -ne 0){throw ('Không mở được công cụ. Xem '+(Join-Path $data 'launcher.log'))}
-}catch{[Windows.Forms.MessageBox]::Show($_.Exception.Message,'Motion Studio Test V2.4.5 Single Message')|Out-Null;exit 1}
+}catch{[Windows.Forms.MessageBox]::Show($_.Exception.Message,'Motion Studio Test V2.4.6 Single Message')|Out-Null;exit 1}
 finally{$mutex.ReleaseMutex();$mutex.Dispose()}

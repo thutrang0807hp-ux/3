@@ -220,9 +220,11 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
     await page.locator(AGENT_MODE_CHIP).first.wait_for(state='attached',timeout=10000)
    await foreground(page)
    event('motion.agent_ready')
-   matcher=VIDEO_MODEL_MENU_MATCHERS.get(request.model)
-   if matcher is None:raise UiSelectorDriftError(detail='Agent chưa có matcher cho model đang chọn; chưa gửi tạo.')
-   snapshot=await composer.apply_defaults(page,section='video',aspect_ligature=ASPECT_LIGATURE[request.aspect],count=1,model=matcher,confirm='always')
+   # User-selected Flow Agent defaults are authoritative. Do not open/read/write
+   # the model pane or restore a snapshot: the SDK generation/gate path works
+   # independently of apply_defaults. The exact one-video/12-credit guard remains.
+   observed['agent_settings_policy']='use_existing_flow_defaults'
+
   if analysis_prompt:
    from urllib.parse import urlsplit
    phase='motion_analysis'

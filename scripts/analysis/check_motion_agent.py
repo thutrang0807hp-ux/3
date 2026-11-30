@@ -66,6 +66,8 @@ async def main():
    stack.enter_context(patch.object(edit,'validate_edit_inputs',new=AsyncMock()))
    # Compact chat fixture has the same gate DOM, no docked panel toggle.
    stack.enter_context(patch.object(agent.AgentOnlyComposer,'_open_chat',new=AsyncMock()))
+   for method in ('apply_defaults','_unified_model','restore_defaults'):
+    stack.enter_context(patch.object(agent.AgentOnlyComposer,method,new=AsyncMock(side_effect=AssertionError('Agent defaults must remain untouched'))))
    original_get=page.request.get
    async def get(url,**kwargs):return await original_get(base+'/result.mp4',**kwargs)
    stack.enter_context(patch.object(page.request,'get',side_effect=get))
@@ -77,7 +79,7 @@ async def main():
    log=await page.evaluate('log')
    assert ' '.join(log['submitted'].split())==' '.join(prompt.split()) and log['approvals']==1 and log['rejections']==0,log
    assert result.local_path.read_bytes()==raw and result.status.media_id
-   assert any('Omni 1.2 Flash'in str(s)for s in log['saves']),log
+   assert log['saves']==[], 'existing Flow settings were changed'
    captured=json.loads((root/'agent-state.json').read_text());assert [r['role']for r in captured['attachment_observations']['reference_bindings']]==['person','product']
    scenario['mirrors']=True
    await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=20,download=True,on_started=None)
@@ -153,5 +155,5 @@ async def main():
    assert request.source_video.read_bytes()==b'unchanged-short-source'
    await browser.close()
   server.shutdown()
- print('PASS scoped Agent: retained source+role chips, exact multiline prompt, pinned SDK model/aspect/x1 defaults, one approval, new result/download; nested wrappers/unrelated controls handled; dropped/reordered material blocked; role mapping recorded; source unchanged. two prompts in same chat, no re-upload, analysis persisted, premature gate blocked. No real Flow/Windows run.')
+ print('PASS scoped Agent: retained source+role chips, exact multiline prompt, existing Agent defaults untouched, one approval, new result/download; nested wrappers/unrelated controls handled; dropped/reordered material blocked; role mapping recorded; source unchanged. two prompts in same chat, no re-upload, analysis persisted, premature gate blocked. No real Flow/Windows run.')
 asyncio.run(main())

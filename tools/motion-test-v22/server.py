@@ -191,6 +191,7 @@ def serve(lab,port=0,open_browser=True):
      try:support=lab.bridge.call('/local-api/motion-studio/upload-support')
      except Exception:raise ValueError('Cần cập nhật companion SceneForge .213 để xử lý hộp thoại upload; bản test riêng không tự sửa file app.')from None
      if not support.get('agent_motion')or not support.get('flexible_result_duration'):raise ValueError('Cần companion .217 để dùng clip + ảnh qua Agent và nhận video khác thời lượng nguồn.')
+     if not support.get('existing_agent_defaults'):raise ValueError('Cần companion .225 để gửi trực tiếp với cấu hình Agent đã chọn trên Flow.')
      if not support.get('explicit_new_request'):raise ValueError('Cần companion .220 để xác nhận lượt mới trực tiếp trong bản test.')
      return self.respond({'url':url,'status':status})
     if path=='/api/blockers':return self.respond(lab.blockers())
@@ -224,7 +225,7 @@ if __name__=='__main__':
  for row in lab.history():
   if row['state']not in ('done','failed','unknown','missing'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.5 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.6 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()
