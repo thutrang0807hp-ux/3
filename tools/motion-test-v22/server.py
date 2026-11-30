@@ -95,8 +95,8 @@ class Lab:
    if not source['mime'].startswith('video/')or not 0<=start<end or not .2<=end-start<=15:raise ValueError('Đoạn thử nghiệm phải dài 0,2–15 giây. Không tự đổi thời lượng.')
    if not 1<=len(refs)<=5:raise ValueError('Đường video edit hiện có nhận 1–5 ảnh; không tự bỏ ảnh.')
    if not isinstance(prompt,str)or not prompt.strip()or len(prompt)>16000:raise ValueError('Prompt cần có nội dung, tối đa 16.000 ký tự.')
-   if body.get('mode')not in ('Motion2','V1','V2.2','Custom')or body.get('model')!='omni-1.2-flash':raise ValueError('Chế độ/model chưa được đường video edit hiện tại hỗ trợ.')
-   if not isinstance(analysis_prompt,str)or len(analysis_prompt)>8000 or body['mode']=='Motion2'and not analysis_prompt.strip():raise ValueError('Cần prompt phân tích cho chế độ hai tin, tối đa 8.000 ký tự.')
+   if body.get('mode')not in ('Motion1','V1','V2.2','Custom')or body.get('model')!='omni-1.2-flash':raise ValueError('Chế độ/model chưa được đường video edit hiện tại hỗ trợ.')
+   if analysis_prompt:raise ValueError('Bản test này chỉ gửi một tin nhắn; không nhận prompt phân tích riêng.')
    plan=[]
    for ref in refs:
     meta,_=self.asset(ref.get('asset'))
@@ -191,7 +191,6 @@ def serve(lab,port=0,open_browser=True):
      try:support=lab.bridge.call('/local-api/motion-studio/upload-support')
      except Exception:raise ValueError('Cần cập nhật companion SceneForge .213 để xử lý hộp thoại upload; bản test riêng không tự sửa file app.')from None
      if not support.get('agent_motion')or not support.get('flexible_result_duration'):raise ValueError('Cần companion .217 để dùng clip + ảnh qua Agent và nhận video khác thời lượng nguồn.')
-     if not support.get('two_turn_prompt'):raise ValueError('Cần companion .219 để dùng hai prompt trong cùng Agent. Đường upload/nhận video giữ nguyên.')
      if not support.get('explicit_new_request'):raise ValueError('Cần companion .220 để xác nhận lượt mới trực tiếp trong bản test.')
      return self.respond({'url':url,'status':status})
     if path=='/api/blockers':return self.respond(lab.blockers())
@@ -225,7 +224,7 @@ if __name__=='__main__':
  for row in lab.history():
   if row['state']not in ('done','failed','unknown','missing'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.2 Prompt Retry: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.3 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()

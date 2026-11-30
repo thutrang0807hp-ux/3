@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory()as folder:
     return self.send({'id':'cut','duration':3,'width':180,'height':320})
    if self.path=='/local-api/motion-studio/jobs':
     assert body['motion_mode']=='agent'and body['allow_duration_mismatch']is True
-    if body.get('analysis_prompt'):assert 'Chỉ phân tích' in body['analysis_prompt']
+    assert not body.get('analysis_prompt'),'single-message tool sent analysis prompt'
     assert body['clip_id']=='cut'and body['model']=='omni-1.2-flash'and body['confirm_send']is True
     refs=body['references'];assert [r['role']for r in refs]==['person','person','outfit','product','background']
     assert [base64.b64decode(r['data'])for r in refs]==pngs
@@ -87,19 +87,20 @@ with tempfile.TemporaryDirectory()as folder:
   rows=lab.history();assert rows[0]['source']==rows[1]['source']and rows[0]['references']==rows[1]['references']and rows[0]['model']==rows[1]['model']and rows[0]['start']==rows[1]['start']and rows[0]['end']==rows[1]['end']
   assert 'token'not in rows[0]['account']
   assert module.Lab(root/'lab').history()==rows,'history not durable'
-  page.locator('#mode').select_option('Motion2');expect(page.locator('#analysisPrompt')).to_be_visible()
-  assert 'Chỉ phân tích' in page.locator('#analysisPrompt').input_value()
-  assert 'Tạo đúng 1 video mới' in page.locator('#prompt').input_value()
-  assert 'Đầu ra có thể dài hơn nguồn'not in page.locator('#prompt').input_value()
-  assert 'Omni 1.2 Flash'in page.locator('#prompt').input_value()and '12 credit'in page.locator('#prompt').input_value()
-  page.locator('#analysisPrompt').fill('CUSTOM ANALYSIS ONLY')
+  page.locator('#mode').select_option('Motion1')
+  assert page.locator('#analysisPrompt').count()==0
+  text=page.locator('#prompt').input_value()
+  assert 'Tạo đúng 1 video' in text and '12 credit' in text
+  assert 'R1 / Image 1' in text and 'R5 / Image 5' in text and 'Preserve genuine label' in text
+  page.locator('#prompt').fill('CUSTOM ONE MESSAGE')
   page.locator('[data-group="product"] [data-description]').fill('Product note updated')
-  assert page.locator('#analysisPrompt').input_value()=='CUSTOM ANALYSIS ONLY'
-  page.locator('#mode').select_option('V1');page.locator('#mode').select_option('Motion2')
-  assert page.locator('#analysisPrompt').input_value()=='CUSTOM ANALYSIS ONLY'
-  page.locator('#resetPrompt').click();assert 'Chỉ phân tích'in page.locator('#analysisPrompt').input_value()
+  assert page.locator('#prompt').input_value()=='CUSTOM ONE MESSAGE'
+  page.locator('#mode').select_option('V1');page.locator('#mode').select_option('Motion1')
+  assert page.locator('#prompt').input_value()=='CUSTOM ONE MESSAGE'
+  page.locator('#resetPrompt').click();assert 'Product note updated'in page.locator('#prompt').input_value()
   page.locator('#generate').click();page.wait_for_function('document.querySelectorAll("#history button").length===3',timeout=15000);page.wait_for_function('!document.querySelector("#generate").disabled',timeout=20000)
-  assert lab.history()[0]['analysis_prompt'] and lab.history()[0]['mode']=='Motion2'
+  assert not lab.history()[0]['analysis_prompt'] and lab.history()[0]['mode']=='Motion1'
+  assert len(jobs)==3
   expect(page.locator('#runProgress')).to_have_attribute('value','6')
   expect(page.locator('#runStep')).to_contain_text('Đã nhận video')
   assert page.locator('#runElapsed').inner_text()
