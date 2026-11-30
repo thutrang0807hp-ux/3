@@ -79,3 +79,21 @@ async def wait_for_upload(page,reply,timeout_s,dialogs_before,sent,noun,*,human_
    # Same chooser, same response listener, no repeat upload or submit.
    event('motion.upload_dialog_closed',noun=noun)
    notified=False;deadline=max(deadline,loop.time()+timeout_s)
+
+# Flow renders pasted newlines as <br> / block nodes. textContent joins their
+# words and makes the SDK falsely reject an otherwise exact multiline prompt.
+PROMPT_TEXT_JS = r"""([sel, chips]) => {
+ const box=document.querySelector(sel);
+ if(!box)return null;
+ const copy=box.cloneNode(true);
+ copy.querySelectorAll(chips).forEach(n=>n.remove());
+ const blocks=new Set(['DIV','P','LI','UL','OL','SECTION','H1','H2','H3','PRE','BLOCKQUOTE']);
+ function text(node){
+  if(node.nodeType===Node.TEXT_NODE)return node.nodeValue;
+  if(node.nodeType!==Node.ELEMENT_NODE)return '';
+  if(node.tagName==='BR')return '\n';
+  const value=Array.from(node.childNodes,text).join('');
+  return blocks.has(node.tagName)?'\n'+value+'\n':value;
+ }
+ return Array.from(copy.childNodes,text).join('');
+}"""

@@ -1,0 +1,6 @@
+SceneForge .215 — Đọc đúng prompt nhiều dòng trên Flow
+
+Tắt SceneForge và test trước khi cài. Mở lại SceneForge rồi dùng nguyên test 2.2.1.
+Sửa bộ đọc ô prompt trong runtime riêng của Motion: giữ ranh giới BR và các khối DIV/P/LI thay vì textContent làm dính [TASK]Create.
+Không đổi nội dung prompt, không bỏ kiểm tra trước submit. Chữ thiếu/thừa/đổi vẫn bị từ chối. Giữ nguyên upload và tài khoản, không tự gửi lại lượt cũ.
+Đã kiểm thử chính hàm so sánh của SDK trên Chromium với BR, paragraph, inline, chip nguồn và tiếng Việt; prompt sai vẫn bị chặn. Chưa kiểm thử Windows hoặc Flow thật.

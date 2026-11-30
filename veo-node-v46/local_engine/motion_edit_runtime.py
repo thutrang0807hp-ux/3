@@ -35,6 +35,12 @@ def runtime(data):
    if code.count(old)!=1:raise RuntimeError('SDK upload không khớp bản đã kiểm tra; chưa gửi Flow.')
    code=code.replace(old,'from gflow_cli._sceneforge_upload_wait import wait_for_upload\n            answer = await wait_for_upload(page, reply, timeout_s, dialogs_before, lambda: sent, noun)')
    common.write_text(code,encoding='utf8');(site/'gflow_cli/_sceneforge_upload_wait.py').write_bytes(helper)
+   from .motion_upload_wait import PROMPT_TEXT_JS
+   edit=site/'gflow_cli/api/transports/migrated_video_edit.py'
+   code=edit.read_text(encoding='utf8')
+   start=code.index('_PROMPT_TEXT_JS = r"""');end=code.index('\n_CHIP_SELECTORS',start)
+   code=code[:start]+'_PROMPT_TEXT_JS = '+repr(PROMPT_TEXT_JS)+'\n'+code[end:]
+   edit.write_text(code,encoding='utf8')
    (stage/'motion-runtime.json').write_text(json.dumps(metadata))
    if target.exists():raise RuntimeError('Runtime Motion Studio chưa hoàn tất; giữ nguyên để kiểm tra.')
    os.replace(stage,target)
