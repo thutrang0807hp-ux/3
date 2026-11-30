@@ -1,11 +1,11 @@
-# Motion Studio Test V2.4.1 — Prompt thử lại
+# Motion Studio Test V2.4.2 — Tạo lượt mới
 
-Công cụ thử nghiệm độc lập với dự án/pipeline chính. Dùng companion **.219 trở lên** và tài khoản Flow hiện có. Không cài model, không gọi Gemini để viết prompt.
+Công cụ thử nghiệm độc lập với dự án/pipeline chính. Dùng companion **.220 trở lên** và tài khoản Flow hiện có. Không cài model, không gọi Gemini để viết prompt.
 
 ## Chạy
 
-1. Thoát SceneForge và bản test cũ, cài companion .219 vào thư mục SceneForge hiện dùng.
-2. Mở lại SceneForge, chạy `SceneForge-Motion-Test-V2.4.1-Prompt-Retry.exe`. Nếu hỏi thư mục, chọn nơi có SceneForge.exe và runtime/python.exe. EXE test chỉ mượn runtime, không tự sửa app.
+1. Thoát SceneForge và bản test cũ, cài companion .220 vào thư mục SceneForge hiện dùng.
+2. Mở lại SceneForge, chạy `SceneForge-Motion-Test-V2.4.2-Prompt-Retry.exe`. Nếu hỏi thư mục, chọn nơi có SceneForge.exe và runtime/python.exe. EXE test chỉ mượn runtime, không tự sửa app.
 3. Kết nối/Tự tìm companion, dùng tài khoản Flow đang chọn; không cần đăng nhập lại nếu phiên còn hợp lệ.
 4. Chọn video, mốc đầu/cuối, ảnh theo vai trò. Chế độ mặc định Motion · 2 tin nhắn hiển thị hai prompt ngắn, sửa được. V1/V2.2/Custom cũ giữ để đối chiếu một tin nhắn.
 5. Bấm tạo, xác nhận đúng một video có thể tốn credit. Công cụ gắn clip + ảnh một lần, bật Agent, gửi tin 1 phân tích; chờ xong rồi gửi tin 2 trong cùng cuộc trò chuyện, phê duyệt **Approve** cho một video, theo dõi và tải MP4.
@@ -63,3 +63,11 @@ Chỉ thay prompt mặc định của Motion · 2 tin nhắn. Bỏ câu cho phé
 Giữ companion .219; không cần cài cập nhật app. Đóng test cũ rồi mở EXE 2.4.1. Prompt sửa tay và các chế độ V1/V2.2/Custom không bị tự ghi đè. Để thử khung mới, dùng chế độ mặc định Motion · 2 tin nhắn hoặc Tạo lại prompt mặc định.
 
 Upload, mapping, hai lượt Agent, phê duyệt, nhận video, thanh tiến độ và lịch sử giữ nguyên. Backend vẫn nhận file đầu ra khác thời lượng nguồn theo chính sách trước đó; thay đổi này bỏ lời yêu cầu kéo dài trong prompt, không tự cắt kết quả. Chưa kiểm thử tạo/giá/video thực tế trên Flow.
+
+## 2.4.2 — Lượt cũ chưa rõ giữ hàng đợi
+
+Companion .220 bổ sung quyền tạo lượt mới cho lịch sử test. Khi Tạo bị chặn, bản test hiện danh sách lượt cũ và nút **Tạo lượt mới, giữ lịch sử cũ**. Người dùng xác nhận rõ lượt cũ có thể đã tạo video/tốn credit và đồng ý một lượt mới dùng đầu vào đang chọn. Không tự mở khóa khi chưa xác nhận.
+
+Backend kiểm tra cùng tài khoản, phòng, trạng thái unknown và không có tác vụ đang chạy. Ghi dấu allow-new riêng, giữ nguyên trạng thái unknown/kết quả/diagnostics của lượt cũ, không tuyên bố chưa tính phí hoặc chưa có video. Không gửi lại request ID cũ. Sau xác nhận và hàng đợi trống, bản test chỉ tạo một request mới. Nếu còn lượt khác hoặc có tác vụ đang chạy thật, vẫn hiện rõ để xử lý, không tự bỏ qua. Chỉ mở các lượt thuộc lịch sử test, không tự sửa lượt ở dự án khác.
+
+Đã kiểm thử UI bị chặn không gửi job; nút mới sau xác nhận gửi đúng một job. Ledger giữ unknown/diagnostics, kiểm tra tài khoản/active/thiếu xác nhận và idempotency đều qua. Chưa chạy Flow thật/Windows. Luồng upload/Agent/prompt/nhận video giữ nguyên bản 2.4.1.

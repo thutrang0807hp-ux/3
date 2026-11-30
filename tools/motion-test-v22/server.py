@@ -75,6 +75,17 @@ class Lab:
    file=self.root/'runs'/row['id']/'run.json';temp=file.with_suffix('.tmp');temp.write_text(json.dumps(row,ensure_ascii=False,indent=2),encoding='utf8');temp.replace(file)
  def history(self):
   return sorted([json.loads(p.read_text(encoding='utf8'))for p in (self.root/'runs').glob('*/run.json')],key=lambda r:r['created'],reverse=True)
+ def blockers(self):
+  status=self.bridge.call('/local-api/flow/simple/status');own={r['request_id']:r for r in self.history()}
+  return {'active_request':status.get('active_request'),'selection':status.get('selection'),
+   'unresolved':[{**r,'local_run':own.get(r['id'],{}).get('id'),'local_mode':own.get(r['id'],{}).get('mode'),'can_allow_new':r['id']in own and own[r['id']]['room_id']==r.get('room_id')}for r in status.get('unresolved',[])]}
+ def allow_new(self,key,body):
+  if body.get('confirm_new_request')is not True or body.get('acknowledge_possible_prior_charge')is not True:raise ValueError('Cần xác nhận tạo mới có thể tốn thêm credit.')
+  if self.active:raise ValueError('Đang có lượt chạy thật, chưa gửi thêm.')
+  row=self.get(key);status=self.bridge.call('/local-api/flow/simple/status')
+  if status.get('active_request'):raise ValueError('Flow đang xử lý một lượt; chưa gửi thêm.')
+  record=self.bridge.call('/local-api/motion-studio/jobs/'+row['request_id']+'/allow-new',{'room_id':row['room_id'],'confirm_new_request':True,'acknowledge_possible_prior_charge':True,'selection_token':status.get('selection',{}).get('token')})
+  row['record']=record;row['new_request_authorized']=True;self.save(row);return self.blockers()
  def create(self,body):
   import uuid
   with self.lock:
@@ -93,7 +104,8 @@ class Lab:
     plan.append({**ref,'file':meta})
    status=self.bridge.call('/local-api/flow/simple/status');selection=status.get('selection',{})
    if not selection.get('available')or selection.get('account_id')!=body.get('account'):raise ValueError('Tài khoản đã đổi/chưa sẵn sàng. Đọc lại tài khoản trước khi tạo.')
-   if status.get('active_request')or status.get('unresolved'):raise ValueError('Flow đang chạy hoặc có lượt chưa rõ. Kiểm tra trong SceneForge; không tự gửi lại.')
+   if status.get('active_request'):raise ValueError('Flow đang chạy một lượt thật; chờ hoàn tất trước khi gửi thêm.')
+   if status.get('unresolved'):raise ValueError('Lượt cũ chưa rõ đang khóa hàng đợi. Chọn Tạo lượt mới bên dưới để xác nhận tiếp tục và giữ lịch sử cũ.')
    key=str(uuid.uuid4());(self.root/'runs'/key).mkdir()
    row=dict(id=key,request_id='flow-'+str(uuid.uuid4()),room_id='motion-test-'+key,created=time.time(),motion_mode='agent',allow_duration_mismatch=True,confirm_upload_terms=body.get('confirm_upload_terms')is True,state='preparing',message='Đang tải/cắt đoạn nguồn; chưa gửi tạo Flow.',source=source,start=start,end=end,references=plan,prompt=prompt,analysis_prompt=analysis_prompt,mode=body['mode'],model=body['model'],account={k:v for k,v in selection.items()if k!='token'},settings={'resolution':'720p','aspect':'theo clip nguồn'},rating={},elapsed=0)
    self.save(row);self.active=key
@@ -180,7 +192,10 @@ def serve(lab,port=0,open_browser=True):
      except Exception:raise ValueError('Cần cập nhật companion SceneForge .213 để xử lý hộp thoại upload; bản test riêng không tự sửa file app.')from None
      if not support.get('agent_motion')or not support.get('flexible_result_duration'):raise ValueError('Cần companion .217 để dùng clip + ảnh qua Agent và nhận video khác thời lượng nguồn.')
      if not support.get('two_turn_prompt'):raise ValueError('Cần companion .219 để dùng hai prompt trong cùng Agent. Đường upload/nhận video giữ nguyên.')
+     if not support.get('explicit_new_request'):raise ValueError('Cần companion .220 để xác nhận lượt mới trực tiếp trong bản test.')
      return self.respond({'url':url,'status':status})
+    if path=='/api/blockers':return self.respond(lab.blockers())
+    if path=='/api/allow-new':return self.respond(lab.allow_new(body.get('run_id'),body))
     if path=='/api/accounts':
      status=lab.bridge.call('/local-api/status');flow=lab.bridge.call('/local-api/flow/simple/status');return self.respond({'accounts':[a for a in status.get('accounts',[])if a.get('service')=='flow'],'flow':flow})
     if path=='/api/account':
@@ -210,7 +225,7 @@ if __name__=='__main__':
  for row in lab.history():
   if row['state']not in ('done','failed','unknown','missing'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.1 Prompt Retry: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.2 Prompt Retry: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()

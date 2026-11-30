@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parents[2]
 spec=importlib.util.spec_from_file_location('lab',ROOT/'tools/motion-test-v22/server.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 with tempfile.TemporaryDirectory()as folder:
  root=Path(folder);video=root/'input.mp4';subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc2=s=180x320:d=5','-c:v','libx264','-pix_fmt','yuv420p',str(video)],check=True)
- calls=[];jobs={};uploads={};pngs=[]
+ calls=[];jobs={};uploads={};pngs=[];unresolved=[]
  for c in ['red','blue','green','yellow','purple']:
   b=io.BytesIO();Image.new('RGB',(32,48),c).save(b,format='PNG');pngs.append(b.getvalue())
  selection={'available':True,'account_id':'account','account_name':'Fixture Flow','token':'fixture-token'}
@@ -23,10 +23,10 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/health':return self.send({'service':'sceneforge-local'})
    if self.path=='/':return self.send(b'<html>Companion fixture</html>','text/html')
    assert self.headers.get('Cookie')=='session=fixture','bridge cookie missing'
-   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':217,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True})
+   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':217,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True})
    if self.path=='/local-api/motion-studio/status':return self.send({'automatic_flow_edit':True})
    if self.path=='/local-api/status':return self.send({'accounts':[{'service':'flow','id':'account','name':'Fixture Flow'}]})
-   if self.path=='/local-api/flow/simple/status':return self.send({'selection':selection,'active_request':None,'unresolved':[]})
+   if self.path=='/local-api/flow/simple/status':return self.send({'selection':selection,'active_request':None,'unresolved':unresolved})
    if self.path.startswith('/local-api/motion-studio/clips/'):return self.send((root/'cut.mp4').read_bytes(),'video/mp4')
    if '/jobs/'in self.path:
     rid=self.path.split('/jobs/')[1].split('/')[0].split('?')[0];row=jobs[rid]
@@ -40,6 +40,9 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/motion-studio/sources':
     assert raw==video.read_bytes();uploads['room']=self.headers['X-Motion-Room'];return self.send({'id':'source'})
    body=json.loads(raw)
+   if self.path.endswith('/allow-new'):
+    rid=self.path.split('/jobs/')[1].split('/')[0];assert body['acknowledge_possible_prior_charge']is True and body['confirm_new_request']is True
+    unresolved[:]=[r for r in unresolved if r['id']!=rid];return self.send({'state':'unknown','saved_video_review':{'allow_new_generation':True}})
    if self.path=='/local-api/accounts/use':return self.send({'ok':True})
    if self.path=='/local-api/motion-studio/clips':
     assert body['start']==1 and body['end']==4 and body['room_id']==uploads['room']
@@ -100,6 +103,12 @@ with tempfile.TemporaryDirectory()as folder:
   expect(page.locator('#runProgress')).to_have_attribute('value','6')
   expect(page.locator('#runStep')).to_contain_text('Đã nhận video')
   assert page.locator('#runElapsed').inner_text()
+  old=lab.history()[0];unresolved.append({'id':old['request_id'],'room_id':old['room_id'],'account_id':'account'})
+  before_jobs=len(jobs);page.locator('#generate').click();expect(page.locator('#runBlockers')).to_be_visible()
+  assert len(jobs)==before_jobs,'blocked create actually sent a request'
+  page.locator('[data-new-run]').click();page.wait_for_function('(n)=>document.querySelectorAll("#history button").length===n',arg=before_jobs+1,timeout=15000);page.wait_for_function('!document.querySelector("#generate").disabled',timeout=20000)
+  assert not unresolved and len(jobs)==before_jobs+1
+  assert next(r for r in lab.history()if r['id']==old['id'])['new_request_authorized']is True
   # Provider/clip failures must not trigger image-only route or any generation fallback.
   before=len(jobs);original=lab.bridge.call
   def fail(path,*a,**kw):

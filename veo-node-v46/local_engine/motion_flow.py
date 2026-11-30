@@ -22,6 +22,24 @@ class MotionFlow:
   if not meta.get('motion_edit')or meta.get('room_id')!=room:raise HTTPException(404,'Lượt chỉnh clip không thuộc phòng này.')
   analysis=self.flow.root/(rid+'.motion')/'motion-analysis.txt'
   return {**self.flow.lookup(rid),'upload_dialog':meta.get('upload_dialog'),'motion_analysis':analysis.read_text(encoding='utf8')[:16000]if analysis.is_file()else None}
+ async def allow_new(self,rid,body):
+  f=self.flow
+  if body.get('confirm_new_request')is not True or body.get('acknowledge_possible_prior_charge')is not True:
+   raise HTTPException(400,'Cần xác nhận lượt mới có thể tốn thêm credit; lượt cũ chưa được đối soát.')
+  async with f.gate:
+   if f.busy():raise HTTPException(409,'Có lượt đang chạy thật; chưa cho phép gửi thêm.')
+   record=self.owned(rid,body.get('room_id'));meta=f.ledger.metadata(rid)
+   if not str(meta.get('room_id','')).startswith('motion-test-'):raise HTTPException(409,'Chỉ mở lượt mới cho lịch sử của công cụ test.')
+   if record['state']!='unknown':raise HTTPException(409,'Lượt cũ không còn trạng thái chưa rõ; đọc lại trước.')
+   selection=f.account_bridge.selection()if f.account_bridge else{}
+   if not selection.get('available')or selection.get('account_id')!=meta.get('account_id')or body.get('selection_token')!=selection.get('token'):
+    raise HTTPException(409,'Tài khoản đã đổi hoặc không khớp lượt cũ; chưa mở lượt mới.')
+   # Reuse the shared ledger's explicit allow-new marker, without claiming a video
+   # was saved, no result exists, no credit was spent, or the old job finished.
+   review={'request_id':rid,'status':'explicit_new_request_authorized','allow_new_generation':True,'old_request_retry_allowed':False,'confirmed_at':time.time(),'account_id':meta['account_id'],'room_id':meta['room_id'],'prior_charge_status':'unverified','note':'Người dùng cho phép một lượt mới dù lượt cũ chưa rõ. Giữ nguyên trạng thái/kết quả/chi phí cũ; không tự gửi lại lượt cũ.'}
+   if meta.get('saved_video_review',{}).get('allow_new_generation')is not True:
+    f.ledger.set_metadata(rid,{'saved_video_review':review,'review_events':list(meta.get('review_events',[]))[-19:]+[review]})
+   return self.owned(rid,body['room_id'])
  async def submit(self,body):
   f=self.flow;rid=body.get('request_id');f.valid_id(rid)
   from .motion_studio import text_id
@@ -167,11 +185,13 @@ class MotionFlow:
 def install_motion_flow(app,sources,flow):
  service=MotionFlow(sources,flow);sources.flow_edit_available=True
  @app.get('/local-api/motion-studio/upload-support')
- async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':219,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True}
+ async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':220,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
  @app.post('/local-api/motion-studio/jobs')
  async def submit(body:dict):return await service.submit(body)
  @app.get('/local-api/motion-studio/jobs/{rid}')
  async def read(rid:str,room_id:str):return service.owned(rid,room_id)
+ @app.post('/local-api/motion-studio/jobs/{rid}/allow-new')
+ async def allow_new(rid:str,body:dict):return await service.allow_new(rid,body)
  @app.get('/local-api/motion-studio/jobs/{rid}/file')
  async def file(rid:str,room_id:str):service.owned(rid,room_id);return flow.file(rid)
  @app.get('/local-api/motion-studio/jobs/{rid}/upload-dialog')

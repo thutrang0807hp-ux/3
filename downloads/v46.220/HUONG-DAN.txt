@@ -1,0 +1,8 @@
+SceneForge .220 — Tạo lượt mới khi lượt test cũ chưa rõ
+
+Tắt SceneForge và test trước khi cài. Cài .220 vào đúng thư mục app, mở lại SceneForge rồi dùng test 2.4.2.
+Bản test hiện trực tiếp các lượt cũ đang giữ hàng đợi. Nút Tạo lượt mới, giữ lịch sử cũ yêu cầu xác nhận lượt cũ có thể đã tạo video/tốn credit và đồng ý một lượt mới có thể tốn thêm.
+Backend chỉ chấp nhận lượt thuộc test, trạng thái unknown, đúng tài khoản và không có tác vụ đang chạy thật. Ghi quyền allow-new riêng, giữ nguyên unknown, kết quả và diagnostics cũ; không tự khẳng định chưa tính phí/chưa có video và không gửi lại ID cũ.
+Sau xác nhận, nếu không còn lượt chặn khác, test tạo đúng một request mới với nguyên liệu/prompt đang chọn. Lượt đang chạy thật hoặc ngoài lịch sử test không bị tự bỏ qua.
+Không đổi SDK Agent, uploader, prompt, phê duyệt, download hoặc giá model. Không phải bản sửa trần credit. Prompt thử lại của 2.4.1 được giữ trong 2.4.2.
+Đã kiểm thử UI và ledger bằng provider giả lập: blocked không gửi job; xác nhận gửi một job mới; old unknown/diagnostics giữ nguyên; thiếu xác nhận/khác tài khoản/đang chạy bị chặn; mở lại idempotent. Chưa chạy Windows/Flow thật.
