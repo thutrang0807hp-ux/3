@@ -20,7 +20,8 @@ class MotionFlow:
  def owned(self,rid,room):
   self.flow.valid_id(rid);meta=self.flow.ledger.metadata(rid)
   if not meta.get('motion_edit')or meta.get('room_id')!=room:raise HTTPException(404,'Lượt chỉnh clip không thuộc phòng này.')
-  return {**self.flow.lookup(rid),'upload_dialog':meta.get('upload_dialog')}
+  analysis=self.flow.root/(rid+'.motion')/'motion-analysis.txt'
+  return {**self.flow.lookup(rid),'upload_dialog':meta.get('upload_dialog'),'motion_analysis':analysis.read_text(encoding='utf8')[:16000]if analysis.is_file()else None}
  async def submit(self,body):
   f=self.flow;rid=body.get('request_id');f.valid_id(rid)
   from .motion_studio import text_id
@@ -47,8 +48,10 @@ class MotionFlow:
   source_hash=hashlib.sha256(source.read_bytes()).hexdigest()
   mode=body.get('motion_mode','edit')
   if mode not in ('edit','agent'):raise HTTPException(400,'Sai chế độ Motion.')
+  analysis_prompt=body.get('analysis_prompt','')
+  if not isinstance(analysis_prompt,str)or len(analysis_prompt)>8000 or analysis_prompt and mode!='agent':raise HTTPException(400,'Prompt phân tích chỉ dùng cho Agent, tối đa 8.000 ký tự.')
   relaxed=mode=='agent'and body.get('allow_duration_mismatch')is True
-  payload={'motion_mode':mode,'allow_duration_mismatch':relaxed,'confirm_upload_terms':body.get('confirm_upload_terms')is True,'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
+  payload={'analysis_prompt':analysis_prompt,'motion_mode':mode,'allow_duration_mismatch':relaxed,'confirm_upload_terms':body.get('confirm_upload_terms')is True,'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
   digest=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
   async with f.gate:
    existing=f.ledger.metadata(rid)
@@ -79,6 +82,9 @@ class MotionFlow:
   from .flow_cli_progress import CliProgress,communicate_live
   class Monitor(CliProgress):
    def observe(self,value):
+    if value.get('event') in ('motion.analysis_sending','motion.analysis_wait','motion.analysis_ready'):
+     messages={'motion.analysis_sending':'Tin 1/2: đang gửi yêu cầu phân tích hành động; chưa yêu cầu tạo video.','motion.analysis_wait':'Tin 1/2: đang chờ Agent phân tích video nguồn và ảnh.','motion.analysis_ready':'Đã nhận phân tích; chuẩn bị tin 2/2 để tạo đúng một video.'}
+     f.phase(rid,'motion_analysis',messages[value['event']]);return
     if value.get('event') in ('motion.agent_ready','motion.agent_sending','migrated.agent_only.gate_approved'):
      messages={'motion.agent_ready':'Đã bật Agent, giữ clip và ảnh; đang chuẩn bị prompt và cấu hình.','motion.agent_sending':'Đang gửi yêu cầu Agent; chỉ phê duyệt một video của lượt này.','migrated.agent_only.gate_approved':'Đã phê duyệt một video trên Agent; đang chờ kết quả.'}
      f.phase(rid,'agent',messages[value['event']]);return
@@ -107,6 +113,8 @@ class MotionFlow:
    if hashlib.sha256((folder/'source-clip.mp4').read_bytes()).hexdigest()!=payload['source_sha256']:raise RuntimeError('Clip nguồn đã đổi; chưa gọi Flow.')
    for row in payload['references']:
     if hashlib.sha256((folder/row['name']).read_bytes()).hexdigest()!=row['sha256']:raise RuntimeError('Ảnh tham khảo đã đổi; chưa gọi Flow.')
+   analysis_file=folder/'analysis-prompt.txt'
+   if payload.get('analysis_prompt'):analysis_file.write_text(payload['analysis_prompt'],encoding='utf8')
    out=folder/'output';out.mkdir(exist_ok=True)
    ratio='9:16'if clip['height']>clip['width']else'16:9'
    args=[str(repo/'python.exe'),'-m','gflow_cli','video','edit','--profile',profile,'--model',payload['model'],'--aspect',ratio,'--resolution','720p','--project-name','SceneForge Motion Studio','--out-dir',str(out),'--json']
@@ -115,6 +123,8 @@ class MotionFlow:
    env=dict(os.environ,GFLOW_CLI_HOME=str(home),GFLOW_CLI_UPDATE_CHECK='0',NO_COLOR='1',TERM='dumb',PYTHONUTF8='1',PYTHONUNBUFFERED='1',PYTHONNOUSERSITE='1',GFLOW_CLI_LOG_LEVEL='INFO',GFLOW_CLI_LOG_FORMAT='json')
    env['SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS']=str(folder)
    env['SCENEFORGE_MOTION_AGENT']='1'if payload.get('motion_mode')=='agent'else'0'
+   env.pop('SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE',None)
+   if payload.get('analysis_prompt'):env['SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE']=str(analysis_file)
    env['SCENEFORGE_MOTION_CONFIRM_UPLOAD_TERMS']='1'if payload.get('confirm_upload_terms')else'0'
    env.pop('PYTHONPATH',None);env.pop('PYTHONHOME',None)
    f.ledger.set_metadata(rid,{'generation_not_started':False,'generation_granted':True,'cli':{'entrypoint':'-m gflow_cli video edit','profile':profile},'generation_settings':{'ratio':ratio,'model':payload['model']}})
@@ -157,7 +167,7 @@ class MotionFlow:
 def install_motion_flow(app,sources,flow):
  service=MotionFlow(sources,flow);sources.flow_edit_available=True
  @app.get('/local-api/motion-studio/upload-support')
- async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':217,'agent_motion':True,'flexible_result_duration':True}
+ async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':219,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True}
  @app.post('/local-api/motion-studio/jobs')
  async def submit(body:dict):return await service.submit(body)
  @app.get('/local-api/motion-studio/jobs/{rid}')

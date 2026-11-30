@@ -28,12 +28,14 @@ async def main():
   request=SimpleNamespace(source_video=root/'short-source.mp4',source_media_id=None,reference_images=[root/'person.png',root/'product.png'],prompt=prompt,model=VideoModel.OMNI_1_2_FLASH,aspect=Aspect.PORTRAIT,resolution='720p',max_credits=None)
   request.source_video.write_bytes(b'unchanged-short-source')
   (root/'reference-map.json').write_text(json.dumps([{'name':'person.png','role':'person'},{'name':'product.png','role':'product'}]))
+  preparations=[]
   async with async_playwright()as pw:
    browser=await pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=await browser.new_page()
    async def route(r):await r.fulfill(body=b'',content_type='image/png')
    await page.route('**/*',route)
    scenario={'kind':'video','gates':1}
    async def prepare(classic,p,req,project_id):
+    preparations.append(req.prompt)
     await p.goto('about:blank')
     await p.set_content('<script>window.SCENARIO='+json.dumps(scenario)+';</script>'+fixture)
     # Real SDK Agent defaults UI is retained. Only pre-uploaded chip preparation is scripted.
@@ -43,7 +45,18 @@ async def main():
      classic.querySelector('[contenteditable]').textContent=prompt;document.body.append(classic);
      const toggle=document.createElement('button');toggle.className='agent-mode-chip';toggle.setAttribute('aria-pressed','false');toggle.textContent='Agent';document.body.append(toggle);
      toggle.onclick=()=>{toggle.setAttribute('aria-pressed','true');const target=agent.querySelector('[contenteditable]');target.textContent=classic.querySelector('[contenteditable]').textContent;const chips=document.createElement('div');classic.querySelectorAll('button.chip-container:has(mat-icon),.mention-chip').forEach(n=>chips.append(n));agent.prepend(chips);agent.querySelectorAll('img').forEach(i=>i.src=i.src+'?refreshed=1');classic.remove();agent.style.display='block';};
-    }''',{'prompt':prompt})
+    }''',{'prompt':req.prompt})
+    if os.environ.get('SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE'):
+     await p.evaluate('''()=>{
+      const original=submit;log.messages=[];
+      submit=()=>{const editor=document.querySelector('.ProseMirror');log.messages.push(editor.innerText);
+       if(log.messages.length===1){
+        if(S.analysisGate){original();return;}
+        log.approvalsAtAnalysis=log.approvals;setSubmit(true);
+        setTimeout(()=>{editor.textContent='';document.querySelectorAll('.mention-chip,button.chip-container').forEach(n=>n.remove());document.querySelector('#chat').insertAdjacentHTML('beforeend','<flow-chat-bubble>Ban đầu tay cầm sản phẩm, xoay cổ tay sang phải, cuối cùng đặt xuống; camera đứng yên, nhịp tự nhiên.</flow-chat-bubble>');setSubmit(false);},100);
+       }else original();
+      };setSubmit(false);
+     }''')
     # The original SDK selectors prove 1 source + 2 references even when the editor is nested.
     assert await p.locator(edit.VIDEO_CHIP_SELECTOR).count()==1
     assert await p.locator(edit.MAIN_MENTION_CHIP_SELECTOR).count()==2
@@ -90,8 +103,26 @@ async def main():
    except Exception as e:assert 'second credit' in str(e)or 'more than' in str(e),str(e)
    else:raise AssertionError('multiple approvals accepted')
    assert (await page.evaluate('log'))['approvals']==1,'second gate was approved'
+   scenario['gates']=1
+   plan=root/'analysis-prompt.txt';plan.write_text('Phân tích hành động video và ảnh đã gắn. Chỉ phân tích, chưa tạo video.',encoding='utf8')
+   os.environ['SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE']=str(plan)
+   before=len(preparations)
+   result=await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=20,download=True,on_started=None)
+   log=await page.evaluate('log')
+   assert len(preparations)==before+1,'two prompts re-uploaded source/refs'
+   assert len(log['messages'])==2 and ' '.join(log['messages'][0].split())==' '.join(plan.read_text().split())
+   assert ' '.join(log['messages'][1].split())==' '.join(prompt.split())
+   assert log['approvalsAtAnalysis']==0 and log['approvals']==1
+   assert 'xoay cổ tay' in (root/'motion-analysis.txt').read_text(encoding='utf8')
+   assert result.local_path.read_bytes()==raw
+   scenario['analysisGate']=True
+   try:await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=10,download=True,on_started=None)
+   except Exception as e:assert 'lượt phân tích' in str(e),str(e)
+   else:raise AssertionError('analysis turn approved generation')
+   log=await page.evaluate('log');assert log['approvals']==0 and len(log['messages'])==1
+   os.environ.pop('SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE',None)
    assert request.source_video.read_bytes()==b'unchanged-short-source'
    await browser.close()
   server.shutdown()
- print('PASS scoped Agent: retained source+role chips, exact multiline prompt, pinned SDK model/aspect/x1 defaults, one approval, new result/download; nested wrappers/unrelated controls handled; dropped/reordered material blocked; role mapping recorded; source unchanged. No real Flow/Windows run.')
+ print('PASS scoped Agent: retained source+role chips, exact multiline prompt, pinned SDK model/aspect/x1 defaults, one approval, new result/download; nested wrappers/unrelated controls handled; dropped/reordered material blocked; role mapping recorded; source unchanged. two prompts in same chat, no re-upload, analysis persisted, premature gate blocked. No real Flow/Windows run.')
 asyncio.run(main())

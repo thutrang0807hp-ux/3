@@ -24,6 +24,9 @@ assert os.environ['SCENEFORGE_MOTION_AGENT'] in ('1','0')
 source=pathlib.Path(args[-2]);expected=json.loads(pathlib.Path('expected.json').read_text());import hashlib
 assert hashlib.sha256(source.read_bytes()).hexdigest()==expected['source']
 assert args[-1]==expected['prompt']
+if os.environ.get('SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE'):
+ plan=pathlib.Path(os.environ['SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE']);assert plan.read_text(encoding='utf8')==expected['analysis']
+ (plan.parent/'motion-analysis.txt').write_text('Cầm rồi xoay sản phẩm.',encoding='utf8')
 ref=pathlib.Path(args[args.index('--ref')+1]);assert hashlib.sha256(ref.read_bytes()).hexdigest()==expected['ref']
 pid='11111111-1111-4111-8111-111111111111';mid='22222222-2222-4222-8222-222222222222'
 for row in [dict(event='migrated_video_edit.dispatch',project_id=pid),dict(event='migrated.submit_observed',media_id=mid,status=6),dict(event='migrated.status',status=3)]:print(json.dumps({'level':'info',**row}),file=sys.stderr,flush=True)
@@ -41,18 +44,19 @@ async def main():
   async def stream():yield (root/'source.mp4').read_bytes()
   source=await sources.upload(SimpleNamespace(headers={'x-motion-room':'room'},stream=stream));clip=await sources.cut(dict(source_id=source['id'],room_id='room',scene_id='scene',part_id='a',start=0,end=.8))
   png=io.BytesIO();Image.new('RGB',(32,48),'blue').save(png,'PNG');image=png.getvalue();prompt='[TASK]\nReproduce source action. Giữ sản phẩm.'
-  (repo/'expected.json').write_text(json.dumps({'prompt':prompt,'source':hashlib.sha256((sources.root/(clip['id']+'.mp4')).read_bytes()).hexdigest(),'ref':hashlib.sha256(image).hexdigest()}))
+  (repo/'expected.json').write_text(json.dumps({'analysis':'Phân tích, chưa tạo video.','prompt':prompt,'source':hashlib.sha256((sources.root/(clip['id']+'.mp4')).read_bytes()).hexdigest(),'ref':hashlib.sha256(image).hexdigest()}))
   stack.enter_context(patch('local_engine.motion_edit_runtime.runtime',return_value=repo));stack.enter_context(patch('local_engine.flow_cli_bundle.prepare_profile',return_value=(root/'profiles','fixture')))
   original=asyncio.create_subprocess_exec
   async def launch(*a,**kw):
    if a[1:3]==('-m','gflow_cli'):return await original(sys.executable,str(repo/'child.py'),*a[1:],**kw)
    return await original(*a,**kw)
   stack.enter_context(patch.object(asyncio,'create_subprocess_exec',launch))
-  body=dict(request_id='flow-agent-fixture',room_id='room',scene_id='scene',part='a',clip_id=clip['id'],prompt=prompt,model='omni-1.2-flash',references=[dict(role='product',mime_type='image/png',data=base64.b64encode(image).decode())],confirm_send=True,selection_token='token',motion_mode='agent',allow_duration_mismatch=True)
+  body=dict(request_id='flow-agent-fixture',room_id='room',scene_id='scene',part='a',clip_id=clip['id'],prompt=prompt,model='omni-1.2-flash',references=[dict(role='product',mime_type='image/png',data=base64.b64encode(image).decode())],confirm_send=True,selection_token='token',motion_mode='agent',allow_duration_mismatch=True,analysis_prompt='Phân tích, chưa tạo video.')
   await engine.submit(body);await f.task;result=engine.owned(body['request_id'],'room');assert result['state']=='done',result
+  assert result['motion_analysis']=='Cầm rồi xoay sản phẩm.'
   assert result['result']['duration']>3.9 and result['result']['source_duration']<1
   assert result['result']['motion_mode']=='agent'and(f.root/result['result']['file']).is_file()
-  await engine.submit({**body,'request_id':'flow-strict-fixture','motion_mode':'edit','allow_duration_mismatch':True});await f.task
+  await engine.submit({**body,'request_id':'flow-strict-fixture','motion_mode':'edit','allow_duration_mismatch':True,'analysis_prompt':''});await f.task
   assert engine.owned('flow-strict-fixture','room')['state']=='unknown','strict edit silently relaxed'
  print('PASS 0.8s source stays unchanged; 4s Agent result probed/downloaded/accepted; same result rejected for strict edit; exact source/ref/prompt passed to owned CLI fixture; no live Flow')
 asyncio.run(main())

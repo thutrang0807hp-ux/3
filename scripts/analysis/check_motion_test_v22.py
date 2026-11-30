@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/health':return self.send({'service':'sceneforge-local'})
    if self.path=='/':return self.send(b'<html>Companion fixture</html>','text/html')
    assert self.headers.get('Cookie')=='session=fixture','bridge cookie missing'
-   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':217,'agent_motion':True,'flexible_result_duration':True})
+   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':217,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True})
    if self.path=='/local-api/motion-studio/status':return self.send({'automatic_flow_edit':True})
    if self.path=='/local-api/status':return self.send({'accounts':[{'service':'flow','id':'account','name':'Fixture Flow'}]})
    if self.path=='/local-api/flow/simple/status':return self.send({'selection':selection,'active_request':None,'unresolved':[]})
@@ -47,6 +47,7 @@ with tempfile.TemporaryDirectory()as folder:
     return self.send({'id':'cut','duration':3,'width':180,'height':320})
    if self.path=='/local-api/motion-studio/jobs':
     assert body['motion_mode']=='agent'and body['allow_duration_mismatch']is True
+    if body.get('analysis_prompt'):assert 'Chỉ phân tích' in body['analysis_prompt']
     assert body['clip_id']=='cut'and body['model']=='omni-1.2-flash'and body['confirm_send']is True
     refs=body['references'];assert [r['role']for r in refs]==['person','person','outfit','product','background']
     assert [base64.b64decode(r['data'])for r in refs]==pngs
@@ -64,6 +65,7 @@ with tempfile.TemporaryDirectory()as folder:
   page.locator('#addPerson').click()
   for group,raw in zip(['person-1','person-2','outfit','product','background'],pngs):
    page.locator('[data-group="'+group+'"] [data-upload]').set_input_files({'name':group+'.png','mimeType':'image/png','buffer':raw});page.wait_for_function('(g)=>!!document.querySelector(`[data-group="${g}"] img`)',arg=group)
+  page.locator('#mode').select_option('V2.2')
   page.locator('[data-group="person-1"] [data-target]').fill('Person on the left');page.locator('[data-group="person-2"] [data-target]').fill('Person on the right')
   prompt=page.locator('#prompt').input_value();assert 'Person on the left'in prompt and 'Person on the right'in prompt
   assert all('['+k+']'in prompt for k in ['PERSON','OUTFIT','PRODUCT','ENVIRONMENT'])
@@ -82,6 +84,20 @@ with tempfile.TemporaryDirectory()as folder:
   rows=lab.history();assert rows[0]['source']==rows[1]['source']and rows[0]['references']==rows[1]['references']and rows[0]['model']==rows[1]['model']and rows[0]['start']==rows[1]['start']and rows[0]['end']==rows[1]['end']
   assert 'token'not in rows[0]['account']
   assert module.Lab(root/'lab').history()==rows,'history not durable'
+  page.locator('#mode').select_option('Motion2');expect(page.locator('#analysisPrompt')).to_be_visible()
+  assert 'Chỉ phân tích' in page.locator('#analysisPrompt').input_value()
+  assert 'Tạo đúng 1 video mới' in page.locator('#prompt').input_value()
+  page.locator('#analysisPrompt').fill('CUSTOM ANALYSIS ONLY')
+  page.locator('[data-group="product"] [data-description]').fill('Product note updated')
+  assert page.locator('#analysisPrompt').input_value()=='CUSTOM ANALYSIS ONLY'
+  page.locator('#mode').select_option('V1');page.locator('#mode').select_option('Motion2')
+  assert page.locator('#analysisPrompt').input_value()=='CUSTOM ANALYSIS ONLY'
+  page.locator('#resetPrompt').click();assert 'Chỉ phân tích'in page.locator('#analysisPrompt').input_value()
+  page.locator('#generate').click();page.wait_for_function('document.querySelectorAll("#history button").length===3',timeout=15000);page.wait_for_function('!document.querySelector("#generate").disabled',timeout=20000)
+  assert lab.history()[0]['analysis_prompt'] and lab.history()[0]['mode']=='Motion2'
+  expect(page.locator('#runProgress')).to_have_attribute('value','6')
+  expect(page.locator('#runStep')).to_contain_text('Đã nhận video')
+  assert page.locator('#runElapsed').inner_text()
   # Provider/clip failures must not trigger image-only route or any generation fallback.
   before=len(jobs);original=lab.bridge.call
   def fail(path,*a,**kw):

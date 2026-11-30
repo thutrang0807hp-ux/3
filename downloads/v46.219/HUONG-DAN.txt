@@ -1,0 +1,9 @@
+SceneForge .219 — Hai tin nhắn Agent
+
+Tắt SceneForge và test cũ trước khi cài. Cài companion .219 vào đúng thư mục app, mở lại SceneForge rồi chạy test 2.4 Hai prompt riêng.
+Giữ uploader, account/profile, chip mapping, cơ chế Approve một video, theo dõi và download MP4 của .218. Không thay nguồn hoặc đệm/lặp clip.
+Chế độ mới gửi tin 1 phân tích với cùng nguyên liệu đã gắn. Không Approve trong lượt này. Chờ câu trả lời mới ổn định và Agent hết bận, lưu motion-analysis.txt, rồi gửi tin 2 yêu cầu tạo trong cùng project/cuộc trò chuyện. Không upload lại. Nếu phát sinh gate/video ở tin phân tích hoặc mất ngữ cảnh thì dừng, không tự gửi lại.
+Phần trả lời phân tích được trả về bản test và lưu lịch sử cùng hai prompt. Giới hạn chờ phân tích 120 giây; không đảm bảo Agent luôn hiểu hành động đúng.
+V1/V2.2/Custom cũ không tự chuyển sang hai tin nhắn; chỉ yêu cầu có analysis_prompt mới dùng quy trình này. Edit/main node cũ giữ đường cũ.
+Test 2.4 có thanh tiến độ theo 6 bước, thời gian chờ và lần đọc trạng thái gần nhất, không giả lập % render Flow.
+Đã kiểm thử Chromium/SDK/provider giả lập: hai tin cùng chat, upload một lần, không Approve ở phân tích, một video ở tạo; lưu phân tích, nhận MP4; input/đầu ra/đường edit cũ kiểm tra qua. Chưa chạy Flow thật/Windows hoặc đánh giá chất lượng motion thực tế của prompt mới.

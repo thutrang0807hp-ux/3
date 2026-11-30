@@ -5,7 +5,7 @@ $data=Join-Path $env:LOCALAPPDATA 'SceneForge-Motion-Test-V22'
 [IO.Directory]::CreateDirectory($data)|Out-Null
 $mutex=New-Object Threading.Mutex($false,'Local\SceneForgeMotionTestV22')
 if(!$mutex.WaitOne(0)){
- try{$instance=Get-Content -LiteralPath (Join-Path $data 'tool-instance.json') -Raw|ConvertFrom-Json;Start-Process ('http://127.0.0.1:'+([int]$instance.port))}catch{[Windows.Forms.MessageBox]::Show('Motion Test đang mở. Hãy dùng cửa sổ công cụ hiện tại.','Motion Studio Test V2.3 Agent')|Out-Null}
+ try{$instance=Get-Content -LiteralPath (Join-Path $data 'tool-instance.json') -Raw|ConvertFrom-Json;Start-Process ('http://127.0.0.1:'+([int]$instance.port))}catch{[Windows.Forms.MessageBox]::Show('Motion Test đang mở. Hãy dùng cửa sổ công cụ hiện tại.','Motion Studio Test V2.4 Two Prompts')|Out-Null}
  exit 0
 }
 try{
@@ -32,5 +32,5 @@ try{
  $out=$process.StandardOutput.ReadToEndAsync();$err=$process.StandardError.ReadToEndAsync()
  $process.WaitForExit();[IO.File]::WriteAllText((Join-Path $data 'launcher.log'),$out.Result+"`r`n"+$err.Result)
  if($process.ExitCode -ne 0){throw ('Không mở được công cụ. Xem '+(Join-Path $data 'launcher.log'))}
-}catch{[Windows.Forms.MessageBox]::Show($_.Exception.Message,'Motion Studio Test V2.3 Agent')|Out-Null;exit 1}
+}catch{[Windows.Forms.MessageBox]::Show($_.Exception.Message,'Motion Studio Test V2.4 Two Prompts')|Out-Null;exit 1}
 finally{$mutex.ReleaseMutex();$mutex.Dispose()}

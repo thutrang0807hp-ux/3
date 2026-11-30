@@ -14,6 +14,13 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
  from gflow_cli._sceneforge_upload_wait import PROMPT_TEXT_JS,event,foreground
  import json
  observed={}
+ analysis_file=os.environ.get('SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE')
+ analysis_prompt=Path(analysis_file).read_text(encoding='utf8').strip()if analysis_file else ''
+ analysis_reply=None;analysis_path=None
+ class PromptRequest:
+  def __init__(self,base,prompt):self.base=base;self.prompt=prompt
+  def __getattr__(self,name):return getattr(self.base,name)
+
 
  async def capture(phase):
   root=os.environ.get('SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS')
@@ -63,6 +70,7 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
   if not await editors.count():editors=page.locator('div.ProseMirror:visible')
   if not await editors.count():raise UiSelectorDriftError(detail='Agent không có ô prompt đang hiển thị; chưa gửi tạo.')
   field=editors.last
+  await page.locator('[data-sf-motion-agent]').evaluate_all("nodes=>nodes.forEach(n=>n.removeAttribute('data-sf-motion-agent'))")
   await field.evaluate("e=>e.setAttribute('data-sf-motion-agent','active')")
   return '[data-sf-motion-agent="active"]'
 
@@ -71,10 +79,16 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    # Upstream _submit Ctrl+A/Delete would remove our material chips. Preserve them.
    with nothing_submitted():
     selector=await editor_selector()
-    manifest=await wait_manifest(lambda:agent_manifest(selector),'agent')
-    if not enough(manifest):
+    manifest=await wait_manifest(lambda:agent_manifest(selector),'agent')if analysis_reply is None else await agent_manifest(selector)
+    followup=analysis_reply is not None
+    if followup:
+     from urllib.parse import urlsplit
+     replies=await p.locator(agent.LAST_REPLY).all_inner_texts()
+     if urlsplit(p.url).path!=analysis_path or not any(' '.join(t.split())==' '.join(analysis_reply.split())for t in replies):
+      raise UiSelectorDriftError(detail='Không còn phân tích motion trong cùng cuộc trò chuyện; chưa gửi tạo.')
+    if not enough(manifest)and not(followup and not manifest['source']and not manifest['references']):
      raise UiSelectorDriftError(detail='Agent không giữ đủ clip nguồn và ảnh tham chiếu sau chuyển chế độ; chưa gửi, không chuyển sang chỉ prompt.')
-    if not same_manifest(manifest,bound):
+    if (manifest['source']or manifest['references'])and not same_manifest(manifest,bound):
      raise UiSelectorDriftError(detail='Nguyên liệu gắn vào Agent khác trước chuyển chế độ; chưa gửi tạo.')
     held=await p.evaluate(PROMPT_TEXT_JS,[selector,'.mention-chip, button.chip-container'])
     field=p.locator(selector);await field.click()
@@ -92,7 +106,7 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
      if time.monotonic()>=deadline:raise UiSelectorDriftError(detail='Nút gửi Agent vẫn bị khóa sau 30 giây; chưa gửi tạo.')
      await asyncio.sleep(.25)
     await capture('before_agent_send')
-   event('motion.agent_sending')
+   if not analysis_prompt or analysis_reply is not None:event('motion.agent_sending')
    await submit.click(timeout=5000)
 
  snapshot=None;composer=BoundAgent();phase='prepare'
@@ -105,7 +119,7 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    # This prepares/validates the bound draft but never presses the disabled classic arrow.
    classic=MigratedComposer()
    async with edit.holding_early_submits(page,rpcs=edit._EDIT_HELD_RPCS,noun='motion ingredients'):
-    await edit._prepare_local_edit(classic,page,request,project_id=project_id)
+    await edit._prepare_local_edit(classic,page,PromptRequest(request,analysis_prompt)if analysis_prompt else request,project_id=project_id)
    bound=await wait_manifest(classic_manifest,'classic')
    if not enough(bound):
     raise UiSelectorDriftError(detail=f"Chưa gắn đủ nguyên liệu trong ô nhập: {len(bound['source'])} clip và {len(bound['references'])}/{len(request.reference_images)} ảnh; chưa gửi Agent.")
@@ -127,6 +141,39 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    matcher=VIDEO_MODEL_MENU_MATCHERS.get(request.model)
    if matcher is None:raise UiSelectorDriftError(detail='Agent chưa có matcher cho model đang chọn; chưa gửi tạo.')
    snapshot=await composer.apply_defaults(page,section='video',aspect_ligature=ASPECT_LIGATURE[request.aspect],count=1,model=matcher,confirm='always')
+  if analysis_prompt:
+   from urllib.parse import urlsplit
+   phase='motion_analysis'
+   await composer._open_chat(page)
+   gates=await composer._gate_baseline(page)
+   baseline,_=await composer._video_baseline(page)
+   old_replies=await page.locator(agent.LAST_REPLY).all_inner_texts()
+   old_texts={' '.join(t.split())for t in old_replies}
+   event('motion.analysis_sending')
+   async with edit.holding_early_submits(page,rpcs=edit._EDIT_HELD_RPCS,noun='motion analysis, no generation'):
+    await composer._submit(page,analysis_prompt)
+    event('motion.analysis_wait')
+    deadline=time.monotonic()+120;last=None;stable=0
+    while True:
+     if await page.locator(agent.LIVE_GATE).count()>gates:
+      raise UiSelectorDriftError(detail='Agent đề nghị tạo ngay ở lượt phân tích; chưa phê duyệt và chưa gửi lượt tạo thứ hai.')
+     state=await page.evaluate(agent._VIDEO_JS)
+     if state['pending']or any(mid not in baseline for mid in agent._video_uuids(state)):
+      raise UiSelectorDriftError(detail='Agent phát sinh video trong lượt chỉ phân tích; dừng theo dõi để kiểm tra, không gửi thêm.')
+     replies=await page.locator(agent.LAST_REPLY).all_inner_texts()
+     text=replies[-1].strip()if replies else ''
+     clean=' '.join(text.split())
+     busy=await page.locator(agent.IN_FLIGHT).filter(visible=True).count()
+     if len(clean)>=30 and clean not in old_texts and clean!=' '.join(analysis_prompt.split())and not busy:
+      stable=stable+1 if text==last else 1;last=text
+      if stable>=3:
+       analysis_reply=text;analysis_path=urlsplit(page.url).path;break
+     else:stable=0;last=None
+     if time.monotonic()>=deadline:raise UiSelectorDriftError(detail='Chưa nhận xong phân tích hành động sau 120 giây; chưa gửi yêu cầu tạo video.')
+     await asyncio.sleep(.5)
+   folder=Path(os.environ['SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS'])
+   (folder/'motion-analysis.txt').write_text(analysis_reply,encoding='utf8')
+   event('motion.analysis_ready')
   phase='agent_turn'
   def started(media_id):
    event('migrated.submit_observed',media_id=media_id,project_id=project_id,status=6)
