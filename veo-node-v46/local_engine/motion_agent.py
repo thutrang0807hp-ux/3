@@ -13,6 +13,7 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
  from gflow_cli.errors import UiSelectorDriftError,nothing_submitted
  from gflow_cli._sceneforge_upload_wait import PROMPT_TEXT_JS,event,foreground
  import json
+ observed={}
 
  async def capture(phase):
   root=os.environ.get('SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS')
@@ -20,19 +21,41 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
   try:
    folder=Path(root);await page.screenshot(path=str(folder/'agent-state.png'),timeout=5000)
    text=await page.locator('body').inner_text(timeout=2000)
-   (folder/'agent-state.json').write_text(json.dumps({'phase':phase,'at':time.time(),'visible_text':text[-12000:]},ensure_ascii=False),encoding='utf8')
+   (folder/'agent-state.json').write_text(json.dumps({'phase':phase,'at':time.time(),'visible_text':text[-12000:],'attachment_observations':observed},ensure_ascii=False),encoding='utf8')
   except Exception:pass
 
- # Count outer attachment nodes, not nested chip markup twice. This invariant is
- # checked before AND after switching/opening Agent, so missing media never becomes T2V.
- manifest_js=r'''selector=>{
-  const editor=document.querySelector(selector);
-  const root=editor?.closest('flow-creative-agent-prompt-box, flow-prompt-box')||editor?.parentElement;
-  if(!root)return null;
-  const nodes=[...root.querySelectorAll('.mention-chip, button.chip-container')];
-  const outer=nodes.filter(n=>!nodes.some(p=>p!==n&&p.contains(n)));
-  return outer.map(n=>({text:(n.textContent||'').replace(/\s+/g,' ').trim(),images:[...n.querySelectorAll('img')].map(i=>i.getAttribute('src')||'')}));
- }'''
+ # Use the SDK's exact, separate source-video and reference-image selectors.
+ # A nearest contenteditable wrapper is not necessarily the owner of the chip strip.
+ chip_js=r"""nodes=>nodes.map(n=>{
+  const copy=n.cloneNode(true);copy.querySelectorAll('mat-icon').forEach(i=>i.remove());
+  const canon=src=>{try{const u=new URL(src,location.href);return u.origin+u.pathname.replace(/=s[0-9]+[^/]*$/,'')}catch{return src}};
+  return {ids:[n,...n.querySelectorAll('[data-media-id]')].map(x=>x.getAttribute('data-media-id')).filter(Boolean),
+   images:[...n.querySelectorAll('img')].map(i=>canon(i.getAttribute('src')||'')).filter(Boolean),
+   text:(copy.textContent||'').replace(/\s+/g,' ').trim()};
+ })"""
+ async def classic_manifest():
+  return {'source':await page.locator(edit.VIDEO_CHIP_SELECTOR).evaluate_all(chip_js),
+          'references':await page.locator(edit.MAIN_MENTION_CHIP_SELECTOR).evaluate_all(chip_js)}
+ async def agent_manifest(selector):
+  field=page.locator(selector)
+  root=await field.evaluate("e=>{const root=e.closest('flow-creative-agent-prompt-box')||e.closest('flow-prompt-box');if(!root)return false;document.querySelectorAll('[data-sf-motion-agent-root]').forEach(n=>n.removeAttribute('data-sf-motion-agent-root'));root.setAttribute('data-sf-motion-agent-root','active');return true;}")
+  if not root:return {'source':[],'references':[]}
+  owner=page.locator('[data-sf-motion-agent-root="active"]')
+  return {'source':await owner.locator("button.chip-container:has(mat-icon:text-is('videocam'))").evaluate_all(chip_js),
+          'references':await owner.locator('.mention-chip').evaluate_all(chip_js)}
+ def enough(manifest):return len(manifest['source'])==1 and len(manifest['references'])==len(request.reference_images)
+ async def wait_manifest(read,label):
+  deadline=time.monotonic()+10
+  while True:
+   manifest=await read();observed[label]={'source':len(manifest['source']),'references':len(manifest['references']),'expected_references':len(request.reference_images),'manifest':manifest}
+   if enough(manifest):return manifest
+   if time.monotonic()>=deadline:return manifest
+   await asyncio.sleep(.25)
+ def same_chip(a,b):
+  if a['ids']and b['ids']:return bool(set(a['ids'])&set(b['ids']))
+  return bool(set(a['images'])&set(b['images']))or bool(a['text']and a['text']==b['text'])
+ def same_manifest(a,b):
+  return all(len(a[k])==len(b[k])and all(same_chip(x,y)for x,y in zip(a[k],b[k]))for k in ('source','references'))
 
  async def editor_selector():
   editors=page.locator('flow-creative-agent-prompt-box div.ProseMirror:visible, flow-creative-agent-prompt-box [contenteditable="true"]:visible')
@@ -48,10 +71,10 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    # Upstream _submit Ctrl+A/Delete would remove our material chips. Preserve them.
    with nothing_submitted():
     selector=await editor_selector()
-    manifest=await p.evaluate(manifest_js,selector)
-    if not manifest or len(manifest)!=len(request.reference_images)+1:
+    manifest=await wait_manifest(lambda:agent_manifest(selector),'agent')
+    if not enough(manifest):
      raise UiSelectorDriftError(detail='Agent không giữ đủ clip nguồn và ảnh tham chiếu sau chuyển chế độ; chưa gửi, không chuyển sang chỉ prompt.')
-    if manifest!=bound:
+    if not same_manifest(manifest,bound):
      raise UiSelectorDriftError(detail='Nguyên liệu gắn vào Agent khác trước chuyển chế độ; chưa gửi tạo.')
     held=await p.evaluate(PROMPT_TEXT_JS,[selector,'.mention-chip, button.chip-container'])
     field=p.locator(selector);await field.click()
@@ -83,9 +106,16 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    classic=MigratedComposer()
    async with edit.holding_early_submits(page,rpcs=edit._EDIT_HELD_RPCS,noun='motion ingredients'):
     await edit._prepare_local_edit(classic,page,request,project_id=project_id)
-   bound=await page.evaluate(manifest_js,edit.MAIN_COMPOSER_SELECTOR)
-   if not bound or len(bound)!=len(request.reference_images)+1:
-    raise UiSelectorDriftError(detail='Chưa gắn đủ clip nguồn và ảnh theo đúng lượt; chưa gửi Agent.')
+   bound=await wait_manifest(classic_manifest,'classic')
+   if not enough(bound):
+    raise UiSelectorDriftError(detail=f"Chưa gắn đủ nguyên liệu trong ô nhập: {len(bound['source'])} clip và {len(bound['references'])}/{len(request.reference_images)} ảnh; chưa gửi Agent.")
+   # Backend snapshots this ordered file->role map before invoking the CLI.
+   # Add the observed chip identity by the same index; never guess roles from pixels.
+   try:
+    mapping=json.loads((Path(os.environ['SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS'])/'reference-map.json').read_text())
+    if len(mapping)==len(request.reference_images)and all(row['name']==path.name for row,path in zip(mapping,request.reference_images)):
+     observed['reference_bindings']=[{'reference':'R'+str(i+1),'role':row['role'],'file':row['name'],'chip':bound['references'][i]}for i,row in enumerate(mapping)]
+   except (OSError,ValueError,KeyError,TypeError):pass
    phase='enable_agent'
    if not await page.locator(AGENT_MODE_CHIP).count():
     toggle=page.locator(AGENT_MODE_CHIP_ANY).filter(visible=True).first

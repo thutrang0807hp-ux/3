@@ -1,0 +1,9 @@
+SceneForge .218 — Chip nguyên liệu Agent
+
+Tắt SceneForge và bản test trước khi cài. Chạy cập nhật vào đúng thư mục SceneForge. Mở lại app và dùng nguyên test 2.3 Agent; giữ tài khoản, ảnh và prompt hiện có.
+Sửa chốt kiểm tra riêng do SceneForge thêm sau SDK upload: bỏ gom chip theo wrapper gần contenteditable. Dùng chính bộ chọn source video và reference image của SDK để đọc các chip đã gắn.
+Trước/sau bật Agent: cần một clip và đủ số ảnh, giữ nhận dạng/thứ tự của từng ảnh. Đối chiếu theo media ID hoặc thumbnail/nhãn ổn định; tham số URL thumbnail thay đổi không tự coi là ảnh khác. Không suy đoán vai trò từ nội dung ảnh; vai trò lấy từ file->role map của yêu cầu và gắn theo chỉ số R1… trong prompt mặc định.
+Nếu thật sự thiếu hoặc đổi thứ tự ảnh: dừng trước khi gửi Agent, không chuyển thành chỉ prompt và không tự gửi lại. Snapshot agent-state.json ghi số lượng, nhận dạng chip và reference_bindings để kiểm tra.
+Không thay prompt hoặc tự viết lại prompt Custom. Mapping mặc định tạo ở bản test vẫn dùng thứ tự các nhóm ảnh đã chọn; prompt sửa tay do người dùng kiểm soát.
+Chỉ thay helper Agent trong companion. Runtime Motion tự tạo cache mới theo fingerprint; không thay SDK Video mẫu, wheel gốc hoặc cấu hình tài khoản.
+Kiểm thử Chromium với SDK Agent thật trên provider giả lập: ô nhập lồng, nút không phải chip, URL thumbnail đổi query, R1 người/R2 sản phẩm, thiếu/đảo ảnh, một phê duyệt và tải MP4 đều qua. Runtime build/cache tests qua. Chưa chạy Flow thật hoặc Windows; chưa xác minh DOM trong phiên của người dùng.
