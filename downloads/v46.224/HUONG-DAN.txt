@@ -1,0 +1,7 @@
+SceneForge .224 — đọc model Agent đang chọn
+
+Tắt SceneForge/test, cài vào đúng thư mục app rồi mở lại; giữ test 2.4.5.
+Chỉ đổi bộ đọc model trong bảng cài đặt Agent: chờ tối đa 8 giây; chỉ đọc hàng đang hiển thị và đang chọn qua CSS, input checked, aria-checked hoặc icon radio_button_checked. Không suy ra model từ prompt, ảnh hoặc tên model mong muốn. Nhiều lựa chọn mâu thuẫn hoặc không có lựa chọn thì vẫn dừng trước gửi.
+Nếu vẫn lỗi, lưu model-settings.png và model-settings.json ngay lúc bảng model còn mở trước khi SDK đóng nó, tránh mất bằng chứng giao diện.
+Giữ nguyên uploader, prompt một tin, SDK đặt model/tỷ lệ/x1, tự Approve đúng một video 12 credit và đường nhận video.
+Đã kiểm thử Chromium: CSS/checked/ARIA/icon, menu tải chậm, bản ẩn, thiếu/mâu thuẫn lựa chọn; tích hợp bảng settings SDK chuyển 16:9 sang 9:16/x1, giữ Omni 1.2 Flash, trở lại chat và phục hồi settings. Các kiểm tra upload/Approve/download giả lập cũng qua. Chưa kiểm chứng Flow thật hoặc Windows; ảnh người dùng không chứa DOM nên chưa xác định chắc nguyên nhân selector gốc thất bại.

@@ -4,6 +4,24 @@ Loaded only for explicitly requested Agent jobs; original edit path stays availa
 import asyncio,os,time
 from pathlib import Path
 
+async def read_selected_agent_model(page,option_selector,*,timeout_s=8):
+ """Read a visible selected option using checked state, allowing the pane to settle."""
+ deadline=time.monotonic()+timeout_s
+ while True:
+  rows=await page.locator(option_selector).evaluate_all(r"""nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>{
+   const selected=n.classList.contains('radio-option-selected')||n.getAttribute('aria-checked')==='true'
+    ||!!n.querySelector('input:checked, [role="radio"][aria-checked="true"]')
+    ||[...n.querySelectorAll('mat-icon')].some(i=>i.textContent.trim()==='radio_button_checked');
+   const label=n.querySelector('.radio-option-label');
+   const copy=n.cloneNode(true);copy.querySelectorAll('mat-icon,input').forEach(i=>i.remove());
+   const lines=(label?.innerText||copy.textContent||'').split('\n').map(t=>t.trim()).filter(Boolean);
+   return {selected,text:lines[0]||''};
+  })""")
+  selected=[r['text']for r in rows if r['selected']and r['text']]
+  if len(selected)==1:return selected[0]
+  if time.monotonic()>=deadline:return ''
+  await asyncio.sleep(.2)
+
 async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,download,on_started,on_checkpoint=None):
  from gflow_cli.api.transports import migrated_video_edit as edit
  from gflow_cli.api.transports import agent_only_composer as agent
@@ -100,6 +118,18 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
     ||n.kind==='flow-video-tile'&&/^failed(?:[.!]|$)/i.test(n.text));
  }"""
  class BoundAgent(agent.AgentOnlyComposer):
+  async def _unified_model(self,p):
+   value=await read_selected_agent_model(p,agent.MODEL_OPTION)
+   if not value:
+    observed['model_options']=await p.locator(agent.MODEL_OPTION).evaluate_all("nodes=>nodes.map(n=>({visible:!!n.getClientRects().length,text:n.innerText,html:n.outerHTML.slice(0,3000)}))")
+    # Capture while the defaults pane is still open, before SDK leaves it on error.
+    root=os.environ.get('SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS')
+    if root:
+     try:
+      await p.screenshot(path=str(Path(root)/'model-settings.png'),timeout=5000)
+      (Path(root)/'model-settings.json').write_text(json.dumps(observed['model_options'],ensure_ascii=False),encoding='utf8')
+     except Exception:pass
+   return value
   async def _gate_turn(self,p,run):
    errors=await p.evaluate(failure_js,False)
    if errors:
