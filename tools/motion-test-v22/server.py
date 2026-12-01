@@ -103,6 +103,8 @@ class Lab:
    if analysis_prompt:raise ValueError('Bản test này chỉ gửi một tin nhắn; không nhận prompt phân tích riêng.')
    aspect=body.get('aspect','9:16')
    if aspect not in ('9:16','16:9'):raise ValueError('Chọn tỷ lệ 9:16 hoặc 16:9.')
+   visibility=body.get('browser_visibility','headless')
+   if visibility not in ('headless','headed'):raise ValueError('Chế độ trình duyệt không hợp lệ.')
    plan=[]
    for ref in refs:
     meta,_=self.asset(ref.get('asset'))
@@ -113,7 +115,7 @@ class Lab:
    if status.get('active_request'):raise ValueError('Flow đang chạy một lượt thật; chờ hoàn tất trước khi gửi thêm.')
    if status.get('unresolved'):raise ValueError('Lượt cũ chưa rõ đang khóa hàng đợi. Chọn Tạo lượt mới bên dưới để xác nhận tiếp tục và giữ lịch sử cũ.')
    key=str(uuid.uuid4());(self.root/'runs'/key).mkdir()
-   row=dict(id=key,request_id='flow-'+str(uuid.uuid4()),room_id='motion-test-'+key,created=time.time(),motion_mode='agent',allow_duration_mismatch=True,confirm_upload_terms=body.get('confirm_upload_terms')is True,state='preparing',message='Đang tải/cắt đoạn nguồn; chưa gửi tạo Flow.',source=source,start=start,end=end,references=plan,prompt=prompt,analysis_prompt=analysis_prompt,mode=body['mode'],model=body['model'],account={k:v for k,v in selection.items()if k!='token'},settings={'aspect':aspect},rating={},elapsed=0)
+   row=dict(id=key,request_id='flow-'+str(uuid.uuid4()),room_id='motion-test-'+key,created=time.time(),motion_mode='agent',allow_duration_mismatch=True,confirm_upload_terms=body.get('confirm_upload_terms')is True,state='preparing',message='Đang tải/cắt đoạn nguồn; chưa gửi tạo Flow.',source=source,start=start,end=end,references=plan,prompt=prompt,analysis_prompt=analysis_prompt,mode=body['mode'],model=body['model'],account={k:v for k,v in selection.items()if k!='token'},settings={'aspect':aspect,'browser_visibility':visibility},rating={},elapsed=0)
    self.save(row);self.active=key;self.cancellations[key]=threading.Event();self.running_rows[key]=row
    threading.Thread(target=self.execute,args=(row,selection['token']),daemon=True).start();return row
  def control_stop(self,row):
@@ -168,7 +170,7 @@ class Lab:
    with self.lock:
     self.check_cancelled(row)
     row.update(state='submitting',message='Đang gửi clip + ảnh theo vai trò + prompt. Không tự gửi lại.',job_dispatched=True);self.save(row);submitted=True
-   record=self.bridge.call('/local-api/motion-studio/jobs',{'request_id':row['request_id'],'room_id':row['room_id'],'scene_id':'test','part':'a','clip_id':clip['id'],'prompt':row['prompt'],'analysis_prompt':row.get('analysis_prompt',''),'references':refs,'model':row['model'],'agent_aspect':row.get('settings',{}).get('aspect','9:16'),'motion_mode':'agent','allow_duration_mismatch':True,'confirm_upload_terms':row.get('confirm_upload_terms',False),'confirm_send':True,'selection_token':token})
+   record=self.bridge.call('/local-api/motion-studio/jobs',{'request_id':row['request_id'],'room_id':row['room_id'],'scene_id':'test','part':'a','clip_id':clip['id'],'prompt':row['prompt'],'analysis_prompt':row.get('analysis_prompt',''),'references':refs,'model':row['model'],'agent_aspect':row.get('settings',{}).get('aspect','9:16'),'browser_visibility':row.get('settings',{}).get('browser_visibility','headless'),'motion_mode':'agent','allow_duration_mismatch':True,'confirm_upload_terms':row.get('confirm_upload_terms',False),'confirm_send':True,'selection_token':token})
    self.check_cancelled(row)
    self.apply(row,record)
    for _ in range(400):
@@ -242,6 +244,7 @@ def serve(lab,port=0,open_browser=True):
      try:support=lab.bridge.call('/local-api/motion-studio/upload-support')
      except Exception:raise ValueError('Cần cập nhật companion SceneForge .213 để xử lý hộp thoại upload; bản test riêng không tự sửa file app.')from None
      if not support.get('agent_motion')or not support.get('flexible_result_duration'):raise ValueError('Cần companion .217 để dùng clip + ảnh qua Agent và nhận video khác thời lượng nguồn.')
+     if not support.get('motion_browser_visibility'):raise ValueError('Cần companion .228 để chạy nền không hiện trình duyệt.')
      if not support.get('agent_framing'):raise ValueError('Cần companion .227 để tự đặt tỷ lệ khung hình.')
      if not support.get('settled_motion_stop'):raise ValueError('Cần companion .226 để cập nhật hàng đợi sau khi dừng Motion.')
      if not support.get('existing_agent_defaults'):raise ValueError('Cần companion .225 để gửi trực tiếp với cấu hình Agent đã chọn trên Flow.')
@@ -279,7 +282,7 @@ if __name__=='__main__':
  for row in lab.history():
   if row['state']not in ('done','failed','unknown','missing','cancelled'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.12 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.13 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()

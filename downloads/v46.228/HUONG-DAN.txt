@@ -1,0 +1,7 @@
+SceneForge .228 — Motion chạy nền
+
+Tắt app/test, cài .228 vào đúng thư mục app, mở lại rồi dùng test 2.4.13.
+Chạy nền trong test được bật mặc định. Yêu cầu mới đặt GFLOW_CLI_BROWSER_VISIBILITY=headless để SDK mở trình duyệt không có cửa sổ; bỏ thao tác restore/bring-to-front. Không chỉ thu nhỏ. Tắt ô nếu muốn hiện trình duyệt cho lượt mới. Không tự chuyển chế độ hoặc gửi lại khi lỗi. Không đóng trình duyệt người dùng hay cửa sổ cũ, không thay đổi ứng dụng khác.
+Prompt mới yêu cầu Agent gọi generate_video_with_references, chỉ đưa R1/R2 vào tool và không đưa file video vào tool. Clip và mọi ảnh vẫn upload vào chat để phân tích; việc chọn tool/đầu vào nội bộ phụ thuộc Agent tuân thủ prompt. Một ảnh thì danh sách chỉ R1.
+Giữ model, chọn tỷ lệ/x1, giới hạn duyệt một video 12 credit, Dừng/Hủy và queue/download.
+Đã kiểm thử Settings/FlowApiClient thật chọn đúng headless/headed, không gọi focus/restore; env tới CLI; toàn bộ Agent/approval/download giả lập chạy trên Chromium headless. Chưa thử Windows/Flow thật. SDK cho phép headless rõ ràng nhưng UI video edit headless chưa được upstream bảo đảm; có thể cần hiện trình duyệt để tương tác hộp thoại hoặc phiên đăng nhập.

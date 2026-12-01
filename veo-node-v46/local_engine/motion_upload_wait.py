@@ -8,6 +8,7 @@ def event(name,**fields):
  print(json.dumps({'level':'info','event':name,**fields}),file=sys.stderr,flush=True)
 
 async def foreground(page):
+ if os.environ.get('GFLOW_CLI_BROWSER_VISIBILITY')=='headless':return
  try:
   session=await page.context.new_cdp_session(page)
   try:

@@ -21,6 +21,7 @@ CLI=r'''
 import json,pathlib,sys,shutil,os
 args=sys.argv[1:];assert args[:4]==['-m','gflow_cli','video','edit']
 assert os.environ['SCENEFORGE_MOTION_AGENT'] in ('1','0')
+if os.environ['SCENEFORGE_MOTION_AGENT']=='1':assert os.environ['GFLOW_CLI_BROWSER_VISIBILITY']=='headless'
 if os.environ['SCENEFORGE_MOTION_AGENT']=='1':assert os.environ['SCENEFORGE_MOTION_AGENT_ASPECT']=='9:16'and args[args.index('--aspect')+1]=='9:16'
 source=pathlib.Path(args[-2]);expected=json.loads(pathlib.Path('expected.json').read_text());import hashlib
 assert hashlib.sha256(source.read_bytes()).hexdigest()==expected['source']
@@ -52,12 +53,12 @@ async def main():
    if a[1:3]==('-m','gflow_cli'):return await original(sys.executable,str(repo/'child.py'),*a[1:],**kw)
    return await original(*a,**kw)
   stack.enter_context(patch.object(asyncio,'create_subprocess_exec',launch))
-  body=dict(request_id='flow-agent-fixture',room_id='motion-test-room',scene_id='scene',part='a',clip_id=clip['id'],prompt=prompt,model='omni-1.2-flash',references=[dict(role='product',mime_type='image/png',data=base64.b64encode(image).decode())],confirm_send=True,selection_token='token',agent_aspect='9:16',motion_mode='agent',allow_duration_mismatch=True,analysis_prompt='Phân tích, chưa tạo video.')
+  body=dict(request_id='flow-agent-fixture',room_id='motion-test-room',scene_id='scene',part='a',clip_id=clip['id'],prompt=prompt,model='omni-1.2-flash',references=[dict(role='product',mime_type='image/png',data=base64.b64encode(image).decode())],confirm_send=True,selection_token='token',browser_visibility='headless',agent_aspect='9:16',motion_mode='agent',allow_duration_mismatch=True,analysis_prompt='Phân tích, chưa tạo video.')
   await engine.submit(body);await f.task;result=engine.owned(body['request_id'],'motion-test-room');assert result['state']=='done',result
   assert result['motion_analysis']=='Cầm rồi xoay sản phẩm.'
   assert result['result']['duration']>3.9 and result['result']['source_duration']<1
   assert result['result']['motion_mode']=='agent'and(f.root/result['result']['file']).is_file()
-  await engine.submit({**body,'request_id':'flow-strict-fixture','motion_mode':'edit','agent_aspect':None,'allow_duration_mismatch':True,'analysis_prompt':''});await f.task
+  await engine.submit({**body,'request_id':'flow-strict-fixture','motion_mode':'edit','browser_visibility':None,'agent_aspect':None,'allow_duration_mismatch':True,'analysis_prompt':''});await f.task
   assert engine.owned('flow-strict-fixture','motion-test-room')['state']=='unknown','strict edit silently relaxed'
   before=engine.owned('flow-strict-fixture','motion-test-room')
   from fastapi import HTTPException
