@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/health':return self.send({'service':'sceneforge-local'})
    if self.path=='/':return self.send(b'<html>Companion fixture</html>','text/html')
    assert self.headers.get('Cookie')=='session=fixture','bridge cookie missing'
-   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':226,'settled_motion_stop':True,'agent_motion':True,'flexible_result_duration':True,'existing_agent_defaults':True,'two_turn_prompt':True,'explicit_new_request':True})
+   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':227,'agent_framing':True,'settled_motion_stop':True,'agent_motion':True,'flexible_result_duration':True,'existing_agent_defaults':True,'two_turn_prompt':True,'explicit_new_request':True})
    if self.path=='/local-api/motion-studio/status':return self.send({'automatic_flow_edit':True})
    if self.path=='/local-api/status':return self.send({'accounts':[{'service':'flow','id':'account','name':'Fixture Flow'}]})
    if self.path=='/local-api/flow/simple/status':return self.send({'selection':selection,'active_request':None,'unresolved':unresolved})
@@ -56,6 +56,7 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/motion-studio/jobs':
     assert body['motion_mode']=='agent'and body['allow_duration_mismatch']is True
     assert not body.get('analysis_prompt'),'single-message tool sent analysis prompt'
+    assert body['agent_aspect']in ('9:16','16:9')
     assert body['clip_id']=='cut'and body['model']=='omni-1.2-flash'and body['confirm_send']is True
     refs=body['references'];assert [r['role']for r in refs]==['person','person','outfit','product','background']
     assert [base64.b64decode(r['data'])for r in refs]==pngs
@@ -75,6 +76,7 @@ with tempfile.TemporaryDirectory()as folder:
   page.locator('#companion').fill('http://127.0.0.1:'+str(upstream.server_port));page.locator('#connect').click();expect(page.locator('#connection')).to_contain_text('Sẵn sàng')
   expect(page.locator('#connection')).to_contain_text('Đã kết nối http://127.0.0.1:'+str(upstream.server_port))
   expect(page.locator('#connect')).to_be_enabled()
+  expect(page.locator('#aspect')).to_have_value('9:16')
   page.locator('#videoFile').set_input_files(str(video));page.wait_for_function('document.querySelector("#sourcePreview").duration>0');page.locator('#start').fill('1');page.locator('#end').fill('4')
   page.locator('#addPerson').click()
   for group,raw in zip(['person-1','person-2','outfit','product','background'],pngs):
@@ -94,14 +96,15 @@ with tempfile.TemporaryDirectory()as folder:
   expect(page.locator('#compareSource')).to_have_attribute('src',re.compile('/source$'));expect(page.locator('#result')).to_have_attribute('src',re.compile('/result$'))
   assert len(jobs)==1
   page.locator('#rating0').select_option('4');page.locator('#ratingNotes').fill('Motion test');page.locator('#saveRating').click();expect(page.locator('#status')).to_contain_text('Đã lưu đánh giá')
-  page.locator('#mode').select_option('V1');page.locator('#generate').click();page.wait_for_function('document.querySelectorAll("#history button").length===2',timeout=15000);page.wait_for_function('!document.querySelector("#generate").disabled',timeout=20000);assert len(jobs)==2
+  page.locator('#aspect').select_option('16:9');page.locator('#mode').select_option('V1');page.locator('#generate').click();page.wait_for_function('document.querySelectorAll("#history button").length===2',timeout=15000);page.wait_for_function('!document.querySelector("#generate").disabled',timeout=20000);assert len(jobs)==2
   rows=lab.history();assert rows[0]['source']==rows[1]['source']and rows[0]['references']==rows[1]['references']and rows[0]['model']==rows[1]['model']and rows[0]['start']==rows[1]['start']and rows[0]['end']==rows[1]['end']
+  assert rows[0]['settings']['aspect']=='16:9'and rows[1]['settings']['aspect']=='9:16'
   assert 'token'not in rows[0]['account']
   assert module.Lab(root/'lab').history()==rows,'history not durable'
   page.locator('#mode').select_option('Motion1')
   assert page.locator('#analysisPrompt').count()==0
   text=page.locator('#prompt').input_value()
-  required_prefix='Tôi đã tải lên 1 video gốc và 1 ảnh sản phẩm.\n\nHãy thực hiện 2 bước giúp tôi:\n\n1. Phân tích chi tiết góc máy, bối cảnh và hành động từng bước của nhân vật trong video gốc.\n2. Sử dụng ảnh sản phẩm đính kèm làm tài liệu tham chiếu (reference), tạo một video mới mô phỏng chính xác bối cảnh, góc máy và chuỗi hành động từ video gốc nhưng thay thế đối tượng/sản phẩm bằng sản phẩm trong ảnh reference.'
+  required_prefix='Tôi gửi 1 video gốc và 1 ảnh sản phẩm. Hãy làm theo quy trình:\n\nTự phân tích kĩ chi tiết màu sắc, chi tiết mác/chữ, chất liệu và hình dáng của sản phẩm trong ảnh.\nTự phân tích chuỗi chuyển động trong video gốc.\nTự ghép toàn bộ các chi tiết vừa phân tích được vào prompt để tạo 1 video mới bằng công cụ reference sao cho sản phẩm chuẩn 100% so với ảnh.'
   assert text.startswith(required_prefix+'\n\nPHÂN VAI ẢNH THAM CHIẾU')
   assert 'credit'not in text and 'Omni'not in text and 'Không ép thời lượng'not in text
   assert 'R1 / Image 1' in text and 'R5 / Image 5' in text and 'Preserve genuine label' in text

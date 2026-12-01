@@ -1,0 +1,7 @@
+SceneForge .227 — chọn tỷ lệ Agent mà không đọc model
+
+Tắt SceneForge/test, cài .227 vào đúng thư mục app, mở lại rồi dùng test 2.4.12.
+Khung hình trong test: Dọc 9:16 mặc định / Ngang 16:9. App chỉ mở defaults video để đặt aspect/x1 và chờ lưu, không đọc hoặc chọn lại model. Lựa chọn được lưu theo từng lượt.
+Prompt test là nguyên văn mẫu phân tích sản phẩm và chuyển động rồi tự ghép tạo video reference của người dùng, sau đó ghép R1…Rn và ghi chú vùng ảnh. Cụm chuẩn 100% là mục tiêu người dùng yêu cầu, không phải bảo đảm.
+Giữ uploader, cấu hình model, duyệt đúng 1 video/12 credit, Dừng/Hủy và dọn queue. Không đổi cách CLI mở trình duyệt riêng; biểu tượng có thể hiện trên thanh tác vụ. Không đóng trình duyệt giữa lượt.
+Kiểm thử settings cũ/mới với hàm đọc/chọn model bị cấm; hai tỷ lệ/x1 đúng, model giữ nguyên; UI và env/CLI nhận tỷ lệ, prompt đúng, dừng/queue/download giả lập qua. Chưa xác minh Flow thật/Windows.

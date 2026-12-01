@@ -1,0 +1,54 @@
+{
+  "name": "Motion Studio Test V2.4.12 Single Message",
+  "standalone": true,
+  "requires_running_sceneforge": true,
+  "uses_existing_python_read_only": true,
+  "modifies_main_app_files": false,
+  "live_flow_tested": false,
+  "windows_launcher_tested": false,
+  "files": [
+    {
+      "path": "server.py",
+      "sha256": "11c0ffb4b88e19b19fc834a833267a3bb4ef3a2573b28c822511f12004dc7538",
+      "bytes": 21883
+    },
+    {
+      "path": "app.js",
+      "sha256": "fab2bd04fa1f91b05046aa1b4337fa80499b534c07794dd43aa25c4b3b5eb0f7",
+      "bytes": 25566
+    },
+    {
+      "path": "index.html",
+      "sha256": "404692b06e19945d70528442ecc3f995fef7b446a69eebb4315d3eb1b9c97056",
+      "bytes": 8478
+    },
+    {
+      "path": "template-v22.txt",
+      "sha256": "32650ab545cbf3cb31c2c935c52a42b1d303f7a160ab36635d8f38395f4f5f4f",
+      "bytes": 3111
+    },
+    {
+      "path": "README.md",
+      "sha256": "7189b0cde61f9fa9d7a4dc4946a99843f869d75912fbd6e5bb9ecef3cd11648a",
+      "bytes": 2116
+    },
+    {
+      "path": "START-MOTION-TEST.cmd",
+      "sha256": "586bc40403d653ede326df1f3d6c3c41e7975eacad1cb28581511c246a993df6",
+      "bytes": 96
+    },
+    {
+      "path": "start.ps1",
+      "sha256": "a977d9adc5eae9d573081568e7dae6231b53e0ccb1f266c3140d243e73a98f8f",
+      "bytes": 4035
+    },
+    {
+      "path": "apply_update.ps1",
+      "sha256": "a977d9adc5eae9d573081568e7dae6231b53e0ccb1f266c3140d243e73a98f8f",
+      "bytes": 4035
+    }
+  ],
+  "exe_sha256": "8121923946ef0ecd3f23197e24b2f171f710b706cdb3706b8e457805336c48d4",
+  "zip_sha256": "0ff3603540be645676ea48b201962d49d1b702c9a3850e94e98df42efff01796",
+  "launcher_code_unchanged": true
+}

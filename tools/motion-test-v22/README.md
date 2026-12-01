@@ -1,11 +1,11 @@
-# Motion Studio Test V2.4.11
+# Motion Studio Test V2.4.12
 
-Giữ companion .226 đang dùng. Đóng test cũ, chạy SceneForge-Motion-Test-V2.4.11-Single-Message.exe. ZIP thay thế: giải nén và chạy START-MOTION-TEST.cmd.
+Tắt app/test, cài companion .227 vào thư mục SceneForge hiện dùng, mở lại app rồi chạy test 2.4.12. ZIP thay thế: giải nén, chạy START-MOTION-TEST.cmd.
 
-Prompt Motion mặc định mở đầu nguyên văn đoạn hai bước do người dùng chỉ định: phân tích góc máy/bối cảnh/hành động rồi tạo video mới thay sản phẩm bằng ảnh reference. Toàn bộ hai bước nằm trong cùng một tin nhắn gửi Agent, không có lượt phân tích riêng trong phần mềm.
+Khung hình nằm ngay trong mục Prompt: Dọc 9:16 mặc định hoặc Ngang 16:9. Lựa chọn đi theo từng lượt vào metadata/API/env CLI. Trước khi gửi Agent, app chỉ mở defaults video để đặt aspect và x1, kiểm tra radio đã chọn và chờ save. Không đọc model, không chọn model khác hoặc phục hồi snapshot model. Cấu hình tỷ lệ/x1 được giữ cho lượt sau trên Flow. Lượt cũ không có agent_aspect vẫn giữ cách dùng cấu hình Flow hiện có.
 
-Sau đoạn bắt buộc là danh sách R1…Rn theo đúng thứ tự ảnh, vai trò và đối tượng gán từ các vùng Người/Trang phục/Sản phẩm/Bối cảnh, kèm mô tả riêng nếu có. Không thêm lại prompt cũ, quy định thời lượng, tên model hoặc giá credit. Câu mở đầu “1 video gốc và 1 ảnh sản phẩm” được giữ nguyên theo yêu cầu kể cả khi có nhiều vùng ảnh. Có thể sửa prompt thủ công; bản sửa tay vẫn được giữ khi đổi đầu vào.
+Prompt Motion mở đầu nguyên văn nội dung người dùng vừa thử thành công: phân tích chi tiết sản phẩm (màu, mác/chữ, chất liệu, hình dáng), phân tích chuỗi chuyển động nguồn, tự ghép các chi tiết để tạo video mới bằng reference. Cụm “chuẩn 100%” là yêu cầu trong prompt, không phải bảo đảm của phần mềm. Sau đó tự ghép đúng R1…Rn/role/target và ghi chú các vùng ảnh. Một tin nhắn, không có analysis_prompt riêng; không thêm tên model, giá hoặc tỷ lệ vào prompt.
 
-Giữ nguyên upload, tài khoản, cấu hình Agent trên web, nút Dừng/Hủy, đối soát hàng đợi và nhận/download MP4 của bản trước. Phần mềm chỉ tự Approve đúng một video, 12 credit. Giữ xác nhận Luôn luôn trên Flow.
+Giữ nguyên upload, tham chiếu, tài khoản, Dừng/Hủy, dọn queue và download. Chỉ tự Approve một video đúng 12 credit; giữ xác nhận Luôn luôn trên Flow. Không đổi chế độ hiển thị trình duyệt: CLI UI Agent có thể mở trình duyệt riêng hiện trên thanh tác vụ; thu nhỏ vẫn chạy, đóng giữa lượt có thể làm gián đoạn.
 
-Kiểm thử giao diện và provider giả lập: nguyên văn đoạn bắt buộc, phân vai/thứ tự/ghi chú ảnh, một tin nhắn không analysis_prompt, sửa tay/reset, dừng và lịch sử. Chưa kiểm chứng Flow thật/Windows hoặc chất lượng video.
+Kiểm thử Chromium trên hai dạng settings: dọc/ngang và x1 khi mọi hàm đọc/chọn model bị cấm; model giữ nguyên. UI truyền hai tỷ lệ, lưu theo lượt, prompt nguyên văn và role notes. Backend truyền ratio qua CLI/env, nhận video, dừng và dọn queue vẫn hoạt động với child process giả lập. Chưa xác minh Flow thật/Windows hoặc chất lượng video.

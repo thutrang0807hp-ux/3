@@ -31,6 +31,7 @@ async def main():
   fixture=fixture.replace("' radio-option-selected'", "''")
   async def answer(route):await route.fulfill(status=200,body=")]}'\n[]")
   await p.route('**/batchexecute*',answer)
+  await p.goto('about:blank')
   await p.set_content(fixture)
   composer=Composer()
   snapshot=await composer.apply_defaults(p,section='video',aspect_ligature='crop_9_16',count=1,model=VIDEO_MODEL_MENU_MATCHERS[VideoModel.OMNI_1_2_FLASH],confirm='always')
@@ -38,6 +39,22 @@ async def main():
   assert await p.locator('.ProseMirror').is_visible()
   await composer.restore_defaults(p,snapshot)
   state=await p.evaluate('state');assert state['video']['aspect']==0 and state['video']['model']=='Omni 1.2 Flash'
+  class FramingOnly(agent.AgentOnlyComposer):
+   async def _unified_model(self,*a):raise AssertionError('model read forbidden')
+   async def _choose_unified_model(self,*a,**kw):raise AssertionError('model change forbidden')
+  await p.goto('about:blank')
+  await p.set_content(fixture)
+  framing=FramingOnly()
+  await m.apply_agent_framing(p,agent,framing,'9:16')
+  state=await p.evaluate('state');assert state['video']=={'aspect':1,'count':0,'model':'Omni 1.2 Flash'}
+  await m.apply_agent_framing(p,agent,framing,'16:9')
+  state=await p.evaluate('state');assert state['video']=={'aspect':0,'count':0,'model':'Omni 1.2 Flash'}
+  legacy=(ROOT/'scripts/analysis/fixtures/motion_agent.html').read_text()
+  await p.goto('about:blank')
+  await p.set_content(legacy)
+  await m.apply_agent_framing(p,agent,framing,'9:16')
+  saved=(await p.evaluate('log'))['saves'][-1];assert saved['groups'][2]==1 and saved['groups'][3]==0
+  assert saved['models']['video']=='Omni 1.1 Flash'
   await browser.close()
  print('PASS selected model: original class, native checked, aria, hidden duplicate, delayed state; ambiguous/unselected rejected. No live Flow/Windows test.')
 asyncio.run(main())

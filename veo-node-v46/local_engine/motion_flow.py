@@ -78,10 +78,12 @@ class MotionFlow:
   source_hash=hashlib.sha256(source.read_bytes()).hexdigest()
   mode=body.get('motion_mode','edit')
   if mode not in ('edit','agent'):raise HTTPException(400,'Sai chế độ Motion.')
+  aspect=body.get('agent_aspect')
+  if aspect is not None and (mode!='agent'or aspect not in ('9:16','16:9')):raise HTTPException(400,'Tỷ lệ Agent không hợp lệ.')
   analysis_prompt=body.get('analysis_prompt','')
   if not isinstance(analysis_prompt,str)or len(analysis_prompt)>8000 or analysis_prompt and mode!='agent':raise HTTPException(400,'Prompt phân tích chỉ dùng cho Agent, tối đa 8.000 ký tự.')
   relaxed=mode=='agent'and body.get('allow_duration_mismatch')is True
-  payload={'analysis_prompt':analysis_prompt,'motion_mode':mode,'allow_duration_mismatch':relaxed,'confirm_upload_terms':body.get('confirm_upload_terms')is True,'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
+  payload={'agent_aspect':aspect,'analysis_prompt':analysis_prompt,'motion_mode':mode,'allow_duration_mismatch':relaxed,'confirm_upload_terms':body.get('confirm_upload_terms')is True,'kind':'video','model':model,'room_id':room,'scene_id':scene,'part':part,'clip_id':clip['id'],'source_sha256':source_hash,'prompt':prompt.strip(),'references':[{'name':n,'role':r,'sha256':hashlib.sha256(b).hexdigest()}for n,b,r in images]}
   digest=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
   async with f.gate:
    existing=f.ledger.metadata(rid)
@@ -146,12 +148,14 @@ class MotionFlow:
    analysis_file=folder/'analysis-prompt.txt'
    if payload.get('analysis_prompt'):analysis_file.write_text(payload['analysis_prompt'],encoding='utf8')
    out=folder/'output';out.mkdir(exist_ok=True)
-   ratio='9:16'if clip['height']>clip['width']else'16:9'
+   ratio=payload.get('agent_aspect')or('9:16'if clip['height']>clip['width']else'16:9')
    args=[str(repo/'python.exe'),'-m','gflow_cli','video','edit','--profile',profile,'--model',payload['model'],'--aspect',ratio,'--resolution','720p','--project-name','SceneForge Motion Studio','--out-dir',str(out),'--json']
    for row in payload['references']:args+=['--ref',str(folder/row['name'])]
    args+=['--',str(folder/'source-clip.mp4'),payload['prompt']]
    env=dict(os.environ,GFLOW_CLI_HOME=str(home),GFLOW_CLI_UPDATE_CHECK='0',NO_COLOR='1',TERM='dumb',PYTHONUTF8='1',PYTHONUNBUFFERED='1',PYTHONNOUSERSITE='1',GFLOW_CLI_LOG_LEVEL='INFO',GFLOW_CLI_LOG_FORMAT='json')
    env['SCENEFORGE_MOTION_UPLOAD_DIAGNOSTICS']=str(folder)
+   env.pop('SCENEFORGE_MOTION_AGENT_ASPECT',None)
+   if payload.get('agent_aspect'):env['SCENEFORGE_MOTION_AGENT_ASPECT']=payload['agent_aspect']
    env['SCENEFORGE_MOTION_AGENT']='1'if payload.get('motion_mode')=='agent'else'0'
    env.pop('SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE',None)
    if payload.get('analysis_prompt'):env['SCENEFORGE_MOTION_ANALYSIS_PROMPT_FILE']=str(analysis_file)
@@ -205,7 +209,7 @@ class MotionFlow:
 def install_motion_flow(app,sources,flow):
  service=MotionFlow(sources,flow);sources.flow_edit_available=True
  @app.get('/local-api/motion-studio/upload-support')
- async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':226,'settled_motion_stop':True,'existing_agent_defaults':True,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
+ async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':227,'agent_framing':True,'settled_motion_stop':True,'existing_agent_defaults':True,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
  @app.post('/local-api/motion-studio/jobs')
  async def submit(body:dict):return await service.submit(body)
  @app.get('/local-api/motion-studio/jobs/{rid}')

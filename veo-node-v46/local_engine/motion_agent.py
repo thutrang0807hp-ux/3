@@ -22,6 +22,34 @@ async def read_selected_agent_model(page,option_selector,*,timeout_s=8):
   if time.monotonic()>=deadline:return ''
   await asyncio.sleep(.2)
 
+async def apply_agent_framing(page,agent,composer,aspect):
+ """Set only aspect/x1. Never read, select, or restore a model."""
+ lig={'9:16':'crop_9_16','16:9':'crop_16_9'}.get(aspect)
+ if lig is None:raise ValueError('Tỷ lệ Agent không hợp lệ')
+ if await composer._is_unified(page):
+  with agent._SaveWatch(page)as saves:
+   try:
+    await composer._open_defaults(page,'video')
+    changed=await composer._set_aspect_and_count(page,lig,1)
+    expected=1 if aspect=='9:16'else 0
+    if await composer._checked_index(page,0,groups=agent.DEFAULTS_TOGGLE_GROUP)!=expected or await composer._checked_index(page,1,groups=agent.DEFAULTS_TOGGLE_GROUP)!=0:
+     raise ValueError('Chưa xác nhận được tỷ lệ/x1 trên Flow; chưa gửi tạo.')
+    await composer._leave_unified(page)
+    await saves.settled('setting Agent aspect and x1 only',clicked=changed)
+   except BaseException:
+    try:await composer._leave_unified(page)
+    except Exception:pass
+    raise
+ else:
+  await composer._open_pane(page)
+  try:
+   base=agent._GROUP_BASE['video']
+   await composer._check_radio(page,base,lig,'aspect')
+   await composer._check_radio(page,base+1,0,'count')
+   await composer._save(page)
+  except BaseException:
+   await composer._discard_pane(page);raise
+
 async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,download,on_started,on_checkpoint=None):
  from gflow_cli.api.transports import migrated_video_edit as edit
  from gflow_cli.api.transports import agent_only_composer as agent
@@ -223,7 +251,12 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    # User-selected Flow Agent defaults are authoritative. Do not open/read/write
    # the model pane or restore a snapshot: the SDK generation/gate path works
    # independently of apply_defaults. The exact one-video/12-credit guard remains.
-   observed['agent_settings_policy']='use_existing_flow_defaults'
+   aspect=os.environ.get('SCENEFORGE_MOTION_AGENT_ASPECT')
+   if aspect:
+    phase='agent_framing'
+    await apply_agent_framing(page,agent,composer,aspect)
+    observed['agent_settings_policy']={'model':'unchanged','aspect':aspect,'count':1}
+   else:observed['agent_settings_policy']='use_existing_flow_defaults'
 
   if analysis_prompt:
    from urllib.parse import urlsplit
