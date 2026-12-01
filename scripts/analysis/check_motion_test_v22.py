@@ -105,10 +105,14 @@ with tempfile.TemporaryDirectory()as folder:
   page.locator('#mode').select_option('Motion1')
   assert page.locator('#analysisPrompt').count()==0
   text=page.locator('#prompt').input_value()
-  assert text.startswith('Lệnh tạo video (thực hiện tạo ngay):\n\nHãy xem kĩ video đính kèm để trích xuất toàn bộ bối cảnh, góc máy và chuỗi chuyển động của nhân vật.\nHãy phân tích chi tiết ngoại hình (chất liệu, màu sắc, mác chữ) của sản phẩm trong các ảnh tham chiếu đính kèm:\n\n')
-  assert 'generate_video_with_references (chỉ đính kèm R1, R2 làm image references, không đính kèm file video vào tool)'in text
-  assert 'credit'not in text and 'Omni'not in text
-  assert 'R1 / Image 1' in text and 'R5 / Image 5' in text and 'Preserve genuine label' in text
+  required_prefix='Video generation command (execute in 1 turn):\n\nFIRST, use analyze_artifact to analyze BOTH the attached video (extracting exact hand actions and camera framing) AND the attached reference image (extracting exact colors, gradients, materials, and label text of the product).\n\nSECOND, immediately call generate_video_with_references using ONLY the attached reference images. Build a highly detailed English prompt that explicitly incorporates the analyzed product colors and materials from step 1, ensuring the generated video mirrors the original action while keeping the exact product colors.'
+  assert text.startswith(required_prefix+'\n\nREFERENCE IMAGE ROLES:\n')
+  assert "Image 1 — PERSON: Use only for the person's appearance."in text
+  assert "Image 4 — PRODUCT: Use for the replacement product's exact shape, colors, gradients, materials, branding and label text."in text
+  assert 'Image 5 — BACKGROUND: Use for the replacement environment.'in text
+  assert 'Preserve genuine label'in text and 'credit'not in text and 'Omni'not in text
+  assert 'R1, R2 làm image references'not in text
+  page.evaluate("""()=>{const gs=MotionTest.groups,saved=gs.map(g=>g.images);gs.forEach(g=>{if(g.id==='person-2'||g.role==='outfit')g.images=[]});const text=MotionTest.buildPrompt('Motion1');if(!text.includes('Image 1 — PERSON:')||!text.includes('Image 2 — PRODUCT:')||!text.includes('Image 3 — BACKGROUND:'))throw Error('three-role order mismatch');gs.forEach((g,i)=>g.images=saved[i]);}""")
   page.locator('#prompt').fill('CUSTOM ONE MESSAGE')
   page.locator('[data-group="product"] [data-description]').fill('Product note updated')
   assert page.locator('#prompt').input_value()=='CUSTOM ONE MESSAGE'

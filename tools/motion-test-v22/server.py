@@ -175,7 +175,7 @@ class Lab:
    self.apply(row,record)
    for _ in range(400):
     if row['state']in ('done','failed','unknown','missing','cancelled'):break
-    if self.cancellations[row['id']].wait(3):raise RunCancelled()
+    if self.cancellations[row['id']].wait(1):raise RunCancelled()
     self.refresh(row)
    else:row.update(state='unknown',message='Hết thời gian theo dõi. Chỉ đọc lại trạng thái, không tự gửi tạo lại.');self.save(row)
   except RunCancelled:self.finish_cancel(row,submitted)
@@ -282,7 +282,7 @@ if __name__=='__main__':
  for row in lab.history():
   if row['state']not in ('done','failed','unknown','missing','cancelled'):
    row.update(state='unknown',message='Công cụ đã đóng giữa lượt. Kết nối và đọc lại trạng thái; không tự gửi lại.');lab.save(row)
- server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.13 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
+ server=serve(lab);(lab.root/'tool-instance.json').write_text(json.dumps({'port':server.server_port}));print('Motion Studio Test V2.4.14 Single Message: http://127.0.0.1:'+str(server.server_port),flush=True);print('History: '+str(lab.root),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()
