@@ -43,6 +43,9 @@
  function imageId(i){if(typeof i==='string')return fingerprint(i);const src=i.image||i.url||'';let cached=imageCache.get(i);if(!cached||cached.src!==src){cached={src,hash:fingerprint(src)};imageCache.set(i,cached);}return[i.id,i.asset,i.key,cached.hash,i.name];}
  function kitInput(){return fingerprint([state().scope,Object.entries(project.refs).map(([k,v])=>[k,v.description,(v.images||[]).map(imageId)]),state().kit.filter(i=>i.approved).map(i=>[i.id,i.asset,i.input])]);}
  const roleName={person:'Người',outfit:'Trang phục',product:'Sản phẩm',background:'Bối cảnh'};
+ function videoOptions(s,p){const value={aspect:'9:16',browser_visibility:'headless',...state().videoOptions,...(s&&p?state().rows[slot(s,p)]?.videoOptions:{})};return {aspect:value.aspect==='16:9'?'16:9':'9:16',browser_visibility:value.browser_visibility==='headed'?'headed':'headless'};}
+ function videoSettings(s=null,p=null,locked=false){const v=videoOptions(s,p),attrs=s?' data-ms-scene="'+esc(s.id)+'" data-part="'+esc(p.id)+'"':'';return '<div class="vnActions msMotionSettings"><label>Khung hình <select data-ms-setting="aspect"'+attrs+(locked?' disabled':'')+'><option value="9:16" '+(v.aspect==='9:16'?'selected':'')+'>Dọc 9:16</option><option value="16:9" '+(v.aspect==='16:9'?'selected':'')+'>Ngang 16:9</option></select></label><label><input type="checkbox" data-ms-setting="background"'+attrs+(v.browser_visibility==='headless'?' checked':'')+(locked?' disabled':'')+'> Chạy nền</label><small>Giữ model · x1 · tối đa 15 credit/lượt</small></div>';}
+
  const esc=window.esc||((s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
  const btn=(action,label,attrs='')=>'<button type="button" data-ms="'+action+'" '+attrs+' '+(working?'disabled':'')+'>'+label+'</button>';
  function focusNode(id){const n=document.getElementById(id);if(!n)return;view.x=24-n.offsetLeft*view.z;view.y=24-n.offsetTop*view.z;applyView();}
@@ -52,8 +55,8 @@
   if(!fn)throw Error('Mở Motion Studio trong SceneForge để dùng tài khoản Flow đã chọn.');
   await fn(id);
  }
- function note(){return '<p class="msNotice">Clip nguồn theo cảnh + ảnh tham chiếu theo vai trò + prompt + lời mới → Flow video edit → tự nhận kết quả → xem và duyệt. Tải gói và nhập tay vẫn dùng được khi cần.</p>';}
- function signature(s,p){const row=state().rows[slot(s,p)];return fingerprint([project.id,project.source?.asset,s.id,p.id,p.start,p.end,referenceInput(s),row?.en||'',row?.vi||'',speechForPart(s,p).text,speechForPart(s,p).visible,...(row?.manualFull&&row.manualVoice===voiceInput(s,p)?[['manual_full',row.manualFull]]:[])]);}
+ function note(){return '<p class="msNotice">Clip nguồn theo cảnh + ảnh tham chiếu theo vai trò + prompt → Flow Agent → tự nhận kết quả → xem và duyệt. Tải gói và nhập tay vẫn dùng được khi cần.</p>';}
+ function signature(s,p){const row=state().rows[slot(s,p)];const base=fingerprint([project.id,project.source?.asset,s.id,p.id,p.start,p.end,referenceInput(s),row?.en||'',row?.vi||'',speechForPart(s,p).text,speechForPart(s,p).visible,...(row?.manualFull&&row.manualVoice===voiceInput(s,p)?[['manual_full',row.manualFull]]:[])]);return row?.pipelineVersion===230?fingerprint([base,videoOptions(s,p)]):base;}
  function guard(id){if(project.id!==id||!isMotion())throw Error('Phòng đã đổi; giữ kết quả trong lượt cũ.');}
  async function run(fn){if(working)return;working=true;roomOwner=project.id;error='';render();try{return await fn(roomOwner);}catch(e){error=e.message;toast(error);}finally{working=false;roomOwner=null;render();document.querySelectorAll('#modal [data-ms]').forEach(b=>{b.disabled=false;});const selectedRow=rows().find(r=>r.key===state().selected);if(selectedRow)paintFlow(selectedRow.s,selectedRow.p);}}
  async function request(path,body){return workflowLocalRequest('motion-studio/'+path,body);}
@@ -81,7 +84,11 @@
   if(!out.length||out.length>5)throw Error('Flow video edit cần 1–5 ảnh tham khảo cho cảnh này. Chọn ảnh ở node Ảnh tham chiếu.');
   return out.map((r,i)=>({...r,name:String(i+1).padStart(2,'0')+'-'+r.role+'.'+({'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[r.mime_type]||'png')}));
  }
- function defaultPrompt(refs){const mapping=refs.map((r,i)=>'Image '+(i+1)+': '+r.role+' reference (attached in this order)').join('; '),roles=[...new Set(refs.map(r=>r.role))].join(', ');return {en:'Edit the attached source-clip.mp4 directly. Replace only the selected roles: '+roles+'. '+mapping+'. Person references define facial identity and hair; outfit references define the replacement clothing; product references define actual construction, colors, proportions and genuine labeling; background references define the replacement location. Use each image only for its assigned role; multiple images of one role describe the same replacement, not extra objects or people. Preserve the source clip’s action sequence, timing, body and hand motion, expressions, camera framing and camera movement. Keep all unselected people, products, wardrobe and surroundings as in the source. Match the replacements to the scene perspective, light direction, shadows and reflections. Maintain natural skin/material detail, plausible finger contact and product orientation through movement. Do not blend reference faces, invent hidden product features or add cuts, music, text overlays or extra people. Preserve the original soundtrack where supported.',vi:'Chỉnh trực tiếp clip mẫu. Chỉ thay: '+[...new Set(refs.map(r=>r.role))].map(k=>roleName[k]).join(', ')+'. Dùng ảnh đúng vai trò; ảnh trang phục riêng được ưu tiên về quần áo. Giữ trình tự và thời điểm động tác, biểu cảm, chuyển động tay và camera của clip gốc. Giữ các phần không chọn thay. Khớp ánh sáng, bóng, góc nhìn và tiếp xúc tay–sản phẩm. Không trộn mặt, bịa chi tiết đồ, thêm cảnh cắt/chữ/nhạc/người. Yêu cầu giữ tiếng gốc khi Flow hỗ trợ.'};}
+ function defaultPrompt(refs,s=null){
+  const text={person:"PERSON: Use only for the person's appearance.",product:"PRODUCT: Use for the replacement product's exact shape, colors, gradients, materials, branding and label text.",background:'BACKGROUND: Use for the replacement environment.',outfit:"OUTFIT: Use only for the person's clothing."};
+  const notes=s?directGroups(s).filter(g=>g.images.length&&g.description.trim()).map(g=>roleName[g.role]+': '+g.description.trim()).join('\n'):'';
+  return {en:"Video generation command (execute in 1 turn):\n\nFIRST, use analyze_artifact to analyze BOTH the attached video (extracting exact hand actions and camera framing) AND the attached reference image (extracting exact colors, gradients, materials, and label text of the product).\n\nSECOND, immediately call generate_video_with_references using ONLY the attached reference images. Build a highly detailed English prompt that explicitly incorporates the analyzed product colors and materials from step 1, ensuring the generated video mirrors the original action while keeping the exact product colors."+ '\n\nREFERENCE IMAGE ROLES:\n'+refs.map((r,i)=>'Image '+(i+1)+' — '+text[r.role]).join('\n')+(notes?'\n\nREFERENCE NOTES:\n'+notes:''),vi:'Agent phân tích video và ảnh tham chiếu, rồi tạo một video mới theo vai trò ảnh đã gán.'};
+ }
  async function ensureSource(id){
   const file=assets.get(project.source?.asset);if(!file)throw Error('Chọn lại video nguồn gốc trong node Video mẫu.');
   const asset=project.source.asset,input=fingerprint([asset,file.size,file.type]);
@@ -147,10 +154,9 @@
  function voiceInput(s,p){const speech=speechForPart(s,p);return fingerprint([speech.text,speech.visible,p.duration]);}
  function stripScript(text){return String(text||'').split('\n\nSCRIPT FROM CURRENT SCRIPT NODE')[0];}
  function ensurePrompt(s,p,refs=referencePlan(s),force=false){
-  const row=state().rows[slot(s,p)]??={},binding=fingerprint([211,referenceInput(s),refs.map(r=>r.role),s.motion,p.start,p.end]);
-  if(force||row.manualFull===undefined&&!row.en?.trim()||row.promptSource==='default'&&row.defaultBinding!==binding){
-   const defaults=defaultPrompt(refs),motion=s.motion?.en||s.motion?.vi||{};
-   row.en='REFERENCE BINDINGS (same order as attached edit references):\nSOURCE VIDEO: source-clip.mp4; authoritative action, camera and timing.\n'+refs.map((r,i)=>'R'+(i+1)+' / Image '+(i+1)+': '+r.role+' replacement reference.').join('\n')+'\nROLE NOTES (only for their assigned role): '+JSON.stringify(directGroups(s).filter(g=>g.images.length&&g.description).map(g=>({role:g.role,description:g.description})))+'\nSCENE '+(s.index+1)+' · '+p.start.toFixed(2)+'–'+p.end.toFixed(2)+' seconds.\n\n1. VISUAL PROMPT\n'+defaults.en+'\n\n2. MOTION & SCRIPT\nOBSERVED ACTION AND CAMERA (motion only; never restore the source product identity): '+JSON.stringify(motion)+'\nDURATION: '+p.duration.toFixed(2)+' seconds; retain the source clip timing.';
+  const row=state().rows[slot(s,p)]??={},binding=fingerprint([230,referenceInput(s),refs.map(r=>r.role),s.motion,p.start,p.end]);
+  if(force||row.manualFull===undefined&&!row.en?.trim()||row.promptSource==='default'&&row.defaultBinding!==binding&&!chosenClip(s,p.id)&&!flowPending(row.flowJob)){
+   const defaults=defaultPrompt(refs,s);row.en=defaults.en;row.pipelineVersion=230;
    if(force||!row.vi?.trim())row.vi=defaults.vi;
    row.promptSource='default';row.defaultBinding=binding;delete row.manualFull;delete row.manualVoice;
   }
@@ -167,33 +173,35 @@
   if(flowPending(j)||j?.state==='stale')return 'Kiểm tra lượt đã gửi trước khi tạo thêm.';
   return '';
  }
- const flowPosting=new Set();let flowPolling=false,motionBatch=null,motionRemote=null,motionRemoteAt=0,motionRemoteRoom=null;
+ const flowPosting=new Set();let flowPolling=false,motionBatchStarting=false,motionBatch=null,motionRemote=null,motionRemoteAt=0,motionRemoteRoom=null;
  const flowPending=j=>j&&['prepared','submitted','preparing','queued','running','downloading','unknown','missing','done'].includes(j.state);
  function rowManual(s,p){const row=state().rows[slot(s,p)];return row?.manualFull!==undefined&&row.manualVoice===voiceInput(s,p)?row.manualFull:null;}
  function effectivePrompt(s,p){
   const base=stripScript(ensurePrompt(s,p).en),speech=speechForPart(s,p);
   if(rowManual(s,p)!==null)return rowManual(s,p);
   if(!base.trim())return '';
+  if(!speech.text)return base;
   return base+'\n\nSCRIPT FROM CURRENT SCRIPT NODE · AUDIO OVERRIDE (takes priority over source-sound instructions):\n3. AUDIO GENERATED WITH VIDEO\n'+(speech.text?'Use these exact Vietnamese words as '+(speech.visible?'speech by the visible speaker':'off-screen narration')+': '+JSON.stringify(speech.text)+'. Fit them within '+p.duration.toFixed(2)+' seconds. Do not copy dialogue or product claims from the sample clip.':'No replacement dialogue is assigned to this clip. Preserve source sound where supported; do not invent new speech.');
  }
  function flowStatus(s,p){
   const j=state().rows[slot(s,p)]?.flowJob;
   if(!j)return '<div data-ms-flow-status><small>Flow dùng tài khoản đang chọn trong Cài đặt. Video edit nhận clip nguồn và tối đa 5 ảnh.</small></div>';
   const busy=flowPending(j)&&!['unknown','missing'].includes(j.state),attrs='data-ms-scene="'+s.id+'" data-part="'+p.id+'"';
-  const label=j.state==='imported'?'Đã nhận video về cảnh · chờ bạn duyệt':j.message||({prepared:'Đang lưu và chuẩn bị gửi',submitted:'Đã gửi CLI · chờ Flow',unknown:'Chưa rõ kết quả; kiểm tra lượt cũ',not_submitted:'Chưa gửi tạo video',stale:'Đầu vào đã đổi · kết quả giữ trong lượt cũ'}[j.state]||j.state);
-  return '<section data-ms-flow-status role="status"><b>'+esc(label)+'</b>'+(busy?'<progress aria-label="Đang theo dõi lượt chỉnh clip"></progress>':'')+'<small>Lượt '+esc(j.id)+' · '+Math.floor((Date.now()-j.at)/1000)+'s</small><div class="msDetailActions">'+btn('flow-read','Đọc lại trạng thái',attrs)+(busy?btn('flow-stop','Dừng trong app',attrs):'')+(['unknown','missing','stale'].includes(j.state)?btn('flow-release','Cho phép lượt mới',attrs):'')+'</div><small>Thanh chạy báo app đang chờ, không phải phần trăm Flow. Không tự gửi lại.</small></section>';
+  const label=j.state==='imported'?'Đã nhận video về cảnh · chờ bạn duyệt':j.message||({prepared:'Đang lưu và chuẩn bị gửi',submitted:'Đã gửi CLI · chờ Flow',unknown:'Chưa rõ kết quả; kiểm tra lượt cũ',not_submitted:'Chưa gửi tạo video',cancelled:'Đã hủy trước khi gửi tạo',stale:'Đầu vào đã đổi · kết quả giữ trong lượt cũ'}[j.state]||j.state);
+  return '<section data-ms-flow-status role="status"><b>'+esc(label)+'</b>'+(busy?'<progress aria-label="Đang theo dõi lượt chỉnh clip"></progress>':'')+'<small>Lượt '+esc(j.id)+' · '+Math.floor((Date.now()-j.at)/1000)+'s</small><div class="msDetailActions">'+btn('flow-read','Đọc lại trạng thái',attrs)+(busy?'<button type="button" data-ms="flow-stop" '+attrs+'>Dừng / Hủy lượt này</button>':'')+(['unknown','missing','stale'].includes(j.state)?btn('flow-release','Cho phép lượt mới',attrs):'')+'</div><small>Thanh chạy báo app đang chờ, không phải phần trăm Flow. Không tự gửi lại.</small></section>';
  }
  function paintFlow(s,p){
   const host=document.querySelector('[data-ms-detail]');if(host?.dataset.msDetail!==slot(s,p))return;
   const row=state().rows[slot(s,p)],job=row?.flowJob,c=chosenClip(s,p.id),locked=working||flowPending(job)||!!motionBatch;
-  if(job&&host.dataset.jobState!==job.state&&['imported','failed','not_submitted','stale'].includes(job.state)){showDetail(s,p);return;}
+  if(job&&host.dataset.jobState!==job.state&&['imported','failed','not_submitted','stale','cancelled'].includes(job.state)){showDetail(s,p);return;}
   host.dataset.jobState=job?.state||'';
   const box=host.querySelector('[data-ms-flow-status]');if(box)box.outerHTML=job?flowStatus(s,p):'<div data-ms-flow-status></div>';
   const button=host.querySelector('[data-ms=flow-create]');if(button)button.disabled=!!createReason(s,p);
   const accept=host.querySelector('[data-ms=accept-clip]');if(accept)accept.disabled=locked||!c||resultState(s,p,c).state!=='ready'||approvalClipState(s,p.id).state==='ready';
   const rewrite=host.querySelector('[data-ms=local-rewrite]');if(rewrite)rewrite.disabled=locked;
   const used=host.querySelector('[data-ms=used-prompt]');if(used)used.disabled=locked||!job?.prompt;
-  for(const field of host.querySelectorAll('#msEn,#msVi'))field.disabled=locked;
+  for(const button of host.querySelectorAll('[data-ms=write],[data-ms=receive-prompt],[data-ms=prepare]'))button.disabled=locked;
+  for(const field of host.querySelectorAll('#msEn,#msVi,[data-ms-setting]'))field.disabled=locked;
   const download=host.querySelector('#msDownload');if(download)download.disabled=locked||!row?.clip;
   for(const control of host.querySelectorAll('#msOpenFlow,#msImportResult'))control.disabled=locked;
   for(const control of host.querySelectorAll('[data-ms=flow-read],[data-ms=flow-report]'))control.disabled=!job;
@@ -205,10 +213,10 @@
   if(job.input!==signature(s,p)){job.state='stale';job.message='Kịch bản, tham khảo hoặc prompt đã đổi. Video cũ giữ ở backend.';return;}
   const response=await rawResponse(await fetch('/local-api/motion-studio/jobs/'+encodeURIComponent(job.id)+'/file?room_id='+encodeURIComponent(id)));
   const file=new File([await response.blob()],job.id+'.mp4',{type:record.result.mime_type});guard(id);
-  const url=URL.createObjectURL(file);let info;try{info=await useVideo(url,async v=>{if(!Number.isFinite(v.duration)||Math.abs(v.duration-p.duration)>.35||Math.abs(v.videoWidth/v.videoHeight-9/16)>.03)throw Error('Video Flow chưa khớp clip nguồn; chưa nhập.');await seekFrame(v,Math.max(0,v.duration-.06));return {duration:v.duration,width:v.videoWidth,height:v.videoHeight,tail:capture(v,Math.min(768,v.videoWidth))};});}finally{URL.revokeObjectURL(url);}
+  const url=URL.createObjectURL(file);let info;try{info=await useVideo(url,async v=>{if(!Number.isFinite(v.duration)||v.duration<=0||!v.videoWidth||!v.videoHeight)throw Error('Chưa đọc được video Flow hợp lệ.');if(job.motion_mode!=='agent'&&(Math.abs(v.duration-p.duration)>.35||Math.abs(v.videoWidth/v.videoHeight-9/16)>.03))throw Error('Video edit cũ chưa khớp clip nguồn; chưa nhập.');await seekFrame(v,Math.max(0,v.duration-.06));return {duration:v.duration,width:v.videoWidth,height:v.videoHeight,tail:capture(v,Math.min(768,v.videoWidth))};});}finally{URL.revokeObjectURL(url);}
   guard(id);if(job.input!==signature(s,p)){job.state='stale';return;}
   if(s.clips.some(c=>c.requestId===job.id)){job.state='imported';return;}
-  const c={id:uid(),requestId:job.id,part:p.id,version:s.clips.filter(c=>c.part===p.id).length+1,asset:putAsset(file),name:file.name,origin:'flow',model:record.result.model,motionStudio:true,manualImport:false,prompt:job.prompt,generationSignature:job.input,slotStart:p.start,slotEnd:p.end,createdAt:Date.now(),providerIdentity:record.result.provider_identity,...info};
+  const c={id:uid(),requestId:job.id,part:p.id,version:s.clips.filter(c=>c.part===p.id).length+1,asset:putAsset(file),name:file.name,origin:'flow',model:record.result.model,motionStudio:true,motionMode:job.motion_mode,videoOptions:job.videoOptions,manualImport:false,prompt:job.prompt,generationSignature:job.input,slotStart:p.start,slotEnd:p.end,createdAt:Date.now(),providerIdentity:record.result.provider_identity,...info};
   s.clips.push(c);s.chosen??={};s.chosen[p.id]=c.id;await storeProject();job.state='imported';await storeProject();toast('Đã tự nhận video về Cảnh '+(s.index+1)+'. Xem và duyệt để ghép.');render();
  }
  async function readFlow(s,p,id){
@@ -220,25 +228,34 @@
  async function createFlow(s,p,id,confirmed=false){
   const previous=state().rows[slot(s,p)]?.flowJob;
   if(flowPending(previous)||previous?.state==='stale')throw Error('Kiểm tra lượt cũ hoặc cho phép lượt mới trước.');
-  const {row,refs}=await prepare(s,p,id);guard(id);if(!motionBatch)showDetail(s,p,refs);
-  if(refs.length>5)throw Error('Flow video edit nhận tối đa 5 ảnh; giảm bộ tham khảo trước khi tạo.');
+  const row=ensurePrompt(s,p),options={...videoOptions(s,p)};
+  const support=await request('upload-support');guard(id);
+  if(!support.motion_node_agent||support.motion_auto_approval_cap!==15||!support.agent_framing||!support.motion_browser_visibility)throw Error('Cần cập nhật SceneForge .230 để dùng luồng Agent đã kiểm thử.');
+  const count=referencePlan(s).length;if(!count||count>5)throw Error('Chọn 1–5 ảnh tham chiếu trước khi tạo.');
   const status=await workflowLocalRequest('flow/simple/status');guard(id);
   if(!status.selection?.available)throw Error('Chọn tài khoản Flow sẵn sàng trong Cài đặt.');
   if(status.active_request||status.unresolved?.length)throw Error('Flow đang có lượt chạy hoặc chưa rõ kết quả.');
-  const prompt=effectivePrompt(s,p),input=signature(s,p);if(!prompt.trim())throw Error('Nhập prompt chuyển động trước.');if(prompt.length>16000)throw Error('Prompt và lời thoại vượt 16.000 ký tự; rút gọn trước khi gửi.');
-  if(!confirmed&&!confirm('Chỉnh Cảnh '+(s.index+1)+' trên Flow bằng clip nguồn và '+refs.length+' ảnh? Omni 1.2 Flash · có thể dùng credit.'))return;
+  const prompt=effectivePrompt(s,p);if(!prompt.trim()||prompt.length>16000)throw Error('Prompt cần có nội dung và tối đa 16.000 ký tự.');
+  if(!confirmed&&!confirm('Tạo Cảnh '+(s.index+1)+' bằng Agent với clip nguồn và '+count+' ảnh? '+options.aspect+' · tối đa 15 credit cho 1 video.'))return;
+  row.videoOptions=options;row.pipelineVersion=230;const input=signature(s,p);
   if(row.flowJob)(row.flowHistory??=[]).push(row.flowJob);
-  const job={id:'flow-'+uid(),state:'prepared',at:Date.now(),input,prompt};row.flowJob=job;
-  flowPosting.add(job.id);
+  const job={id:'flow-'+uid(),state:'prepared',at:Date.now(),input,prompt,motion_mode:'agent',videoOptions:{...row.videoOptions}};row.flowJob=job;
+  flowPosting.add(job.id);if(!motionBatch)showDetail(s,p);
   try{
    await SFProviderReceipts.persistIntent(job,storeProject,parent.SceneForgeStorage);guard(id);
+   if(job.cancelRequested){job.state='cancelled';job.message='Đã hủy trước khi gửi tạo.';await storeProject();return;}
+   const prepared=await prepare(s,p,id);guard(id);
+   if(job.cancelRequested){job.state='cancelled';job.message='Đã hủy trước khi gửi tạo.';await storeProject();return;}
    if(input!==signature(s,p))throw Error('Đầu vào đã đổi; chưa gửi Flow.');
-   const record=await request('jobs',{request_id:job.id,room_id:id,scene_id:s.id,part:p.id,clip_id:row.clip.id,prompt,references:refs.map(({name,...r})=>r),model:'omni-1.2-flash',confirm_send:true,selection_token:status.selection.token});guard(id);
+   job.dispatched=true;
+   let record=await request('jobs',{request_id:job.id,room_id:id,scene_id:s.id,part:p.id,clip_id:row.clip.id,prompt,references:prepared.refs.map(({name,...r})=>r),model:'omni-1.2-flash',motion_mode:'agent',allow_duration_mismatch:true,agent_aspect:job.videoOptions.aspect,browser_visibility:job.videoOptions.browser_visibility,confirm_upload_terms:true,confirm_send:true,selection_token:status.selection.token});guard(id);
+   if(job.cancelRequested)record=await request('stop',{room_id:id,request_id:job.id});
    if(record.request_id!==job.id)throw Error('Phản hồi tạo không khớp mã lượt.');job.state=record.state;job.record=record;job.message=record.message;await storeProject();
-  }catch(e){if(project.id===id){if(job.state!=='not_submitted')job.state=e.status&&e.status<500?'not_submitted':'unknown';job.message=e.message;await storeProject();}throw e;}
+  }catch(e){if(project.id===id){if(job.cancelRequested&&!job.dispatched){job.state='cancelled';job.message='Đã hủy trước khi gửi tạo.';}else{job.state=e.status&&e.status<500?'not_submitted':'unknown';job.message=e.message;}await storeProject();}if(!job.cancelRequested)throw e;}
   finally{flowPosting.delete(job.id);paintFlow(s,p);}
  }
- setInterval(()=>{if(!isMotion()||flowPolling)return;if(Date.now()-motionRemoteAt>10000)refreshNodeFlow();const id=project.id,targets=rows().filter(({s,p})=>{const j=state().rows[slot(s,p)]?.flowJob;return j&&['prepared','submitted','preparing','queued','running','downloading','done'].includes(j.state)&&!j.importError;});if(!targets.length)return;flowPolling=true;(async()=>{try{for(const {s,p}of targets){guard(id);await readFlow(s,p,id);}}catch{}finally{flowPolling=false;}})();},1800);
+
+ setInterval(()=>{if(!isMotion()||flowPolling)return;if(Date.now()-motionRemoteAt>10000)refreshNodeFlow();const id=project.id,targets=rows().filter(({s,p})=>{const j=state().rows[slot(s,p)]?.flowJob;return j&&['prepared','submitted','preparing','queued','running','downloading','done'].includes(j.state)&&!j.importError;});if(!targets.length)return;flowPolling=true;(async()=>{try{for(const {s,p}of targets){guard(id);await readFlow(s,p,id);}}catch{}finally{flowPolling=false;}})();},1000);
  const beforeMotionScript=scriptNode;scriptNode=function(...args){const html=beforeMotionScript(...args);return isMotion()?html.replace('<div class="nodeBody">','<div class="nodeBody"><p class="msNotice">Lời mới ở bảng Kịch bản được tự chia theo clip và ghép vào prompt chỉnh video Flow. Giữ nguyên lời gốc để đối chiếu.</p>'):html;};
  function rows(){return project.scenes.flatMap(s=>clipParts(s).map(p=>({s,p,key:slot(s,p)})));}
  function clipState(s,p){
@@ -276,7 +293,7 @@
   const nav=(at,label)=>{const r=list[at];return r?btn('detail',label,'data-ms-scene="'+r.s.id+'" data-part="'+r.p.id+'"'):'<button disabled>'+label+'</button>';};
   const versions=s.clips.filter(v=>v.part===p.id),button=(action,label,off=false)=>btn(action,label,attrs+(off?' disabled':''));
   modal('Cảnh '+(s.index+1)+' · '+p.duration.toFixed(1)+' giây',
-   '<div class="vnDetail msVideoDetail msSampleDetail" data-ms-detail="'+esc(slot(s,p))+'" data-job-state="'+esc(j?.state||'')+'"><div class="msVideoPreview"><div class="vnDetailPlayer">'+media+'<span>'+esc(c?approved?'Đã duyệt':'Cần kiểm tra':'Chưa tạo')+'</span></div><div class="vnActions">'+versions.map(v=>button('version','Bản '+v.version,false).replace('data-ms="version"','data-ms="version" data-version-id="'+v.id+'"')).join('')+'</div><div class="vnActions">'+button('scene-clip','Video mẫu')+'</div></div><div class="msVideoEditor"><div class="vnActions">'+nav(index-1,'‹ Cảnh trước')+nav(index+1,'Cảnh sau ›')+'</div><p data-ms-create-note>'+esc(reason||'Bấm để xem prompt và tạo clip')+'</p>'+referencePreview(s)+'<label class="msPrimaryPrompt">Prompt chuyển động · đầy đủ<textarea id="msEn" data-ms-prompt rows="8" '+(disabled?'disabled':'')+'>'+esc(full)+'</textarea></label><div class="vnActions">'+button('copy-prompt','Chép prompt')+button('local-rewrite','Local viết lại',disabled)+button('used-prompt','Về prompt đã dùng',disabled||!j?.prompt)+'</div>'+(j?flowStatus(s,p):'<div data-ms-flow-status></div>')+'<div class="vnActions">'+button('accept-clip',approved?'Đã duyệt':'✓ Duyệt clip',disabled||!c||approved||resultState(s,p,c).state!=='ready')+'</div><div class="vnActions">'+button('flow-create',c?'Tạo lại 1 video trên Flow':'Tạo 1 video trên Flow',!!reason||disabled)+'</div><p class="msCreateReason" style="color:'+(reason?'#ffcc85':'#d4f53c')+'">'+esc(reason||'Sẵn sàng. Tạo mới cần bạn xác nhận một lượt mới.')+'</p><small>Tạo lại là một lượt mới, có thể tốn credit. Không tự tạo lại.</small><h4>Kiểm tra lượt này</h4><p>'+esc(j?.message||'Chưa có lượt tạo cho clip này.')+'</p><div class="vnActions">'+button('flow-read','Đọc lại trạng thái',!j)+button('flow-read','Kiểm tra clip cũ',!j)+button('flow-report','Tải báo cáo JSON',!j)+button('flow-history','Xem lịch sử')+'</div><details class="msManualTools"><summary>Nâng cao</summary><p>Video edit gửi clip nguồn và ảnh theo vai trò qua tài khoản Flow đang chọn. Lời mới lấy từ node Kịch bản.</p><label>Bản Việt · đọc và sửa<textarea id="msVi" rows="4">'+esc(row.vi||'')+'</textarea></label>'+button('write','AI cập nhật bản Anh',disabled)+(row.writer&&!['applied','abandoned','not_submitted'].includes(row.writer.state)?button('receive-prompt','Nhận prompt đã gửi'):'')+'<div class="vnActions">'+button('prepare','Chuẩn bị lại clip & ảnh',disabled)+'<button id="msDownload" '+(!row.clip||disabled?'disabled':'')+'>Tải gói cho Flow</button><button id="msOpenFlow">Mở Flow</button><button id="msImportResult">Nhập video kết quả</button></div><label>Phiên bản<select data-ms-version="'+s.id+'" data-part="'+p.id+'">'+versions.map(v=>'<option value="'+v.id+'" '+(v===c?'selected':'')+'>Bản '+v.version+'</option>').join('')+'</select></label></details>'+(error?'<p class="msError" role="alert">'+esc(error)+'</p>':'')+'</div></div>',
+   '<div class="vnDetail msVideoDetail msSampleDetail" data-ms-detail="'+esc(slot(s,p))+'" data-job-state="'+esc(j?.state||'')+'"><div class="msVideoPreview"><div class="vnDetailPlayer">'+media+'<span>'+esc(c?approved?'Đã duyệt':'Cần kiểm tra':'Chưa tạo')+'</span></div><div class="vnActions">'+versions.map(v=>button('version','Bản '+v.version,false).replace('data-ms="version"','data-ms="version" data-version-id="'+v.id+'"')).join('')+'</div><div class="vnActions">'+button('scene-clip','Video mẫu')+'</div></div><div class="msVideoEditor"><div class="vnActions">'+nav(index-1,'‹ Cảnh trước')+nav(index+1,'Cảnh sau ›')+'</div><p data-ms-create-note>'+esc(reason||'Bấm để xem prompt và tạo clip')+'</p>'+referencePreview(s)+videoSettings(s,p,disabled)+'<label class="msPrimaryPrompt">Prompt chuyển động · đầy đủ<textarea id="msEn" data-ms-prompt rows="8" '+(disabled?'disabled':'')+'>'+esc(full)+'</textarea></label><div class="vnActions">'+button('copy-prompt','Chép prompt')+button('local-rewrite','Local viết lại',disabled)+button('used-prompt','Về prompt đã dùng',disabled||!j?.prompt)+'</div>'+(j?flowStatus(s,p):'<div data-ms-flow-status></div>')+'<div class="vnActions">'+button('accept-clip',approved?'Đã duyệt':'✓ Duyệt clip',disabled||!c||approved||resultState(s,p,c).state!=='ready')+'</div><div class="vnActions">'+button('flow-create',c?'Tạo lại 1 video trên Flow':'Tạo 1 video trên Flow',!!reason||disabled)+'</div><p class="msCreateReason" style="color:'+(reason?'#ffcc85':'#d4f53c')+'">'+esc(reason||'Sẵn sàng. Tạo mới cần bạn xác nhận một lượt mới.')+'</p><small>Tạo lại là một lượt mới, có thể tốn credit. Không tự tạo lại.</small><h4>Kiểm tra lượt này</h4><p>'+esc(j?.message||'Chưa có lượt tạo cho clip này.')+'</p><div class="vnActions">'+button('flow-read','Đọc lại trạng thái',!j)+button('flow-read','Kiểm tra clip cũ',!j)+button('flow-report','Tải báo cáo JSON',!j)+button('flow-history','Xem lịch sử')+'</div><details class="msManualTools"><summary>Nâng cao</summary><p>Agent nhận clip nguồn và ảnh theo vai trò qua tài khoản Flow đang chọn. Lời mới lấy từ node Kịch bản.</p><label>Bản Việt · đọc và sửa<textarea id="msVi" rows="4">'+esc(row.vi||'')+'</textarea></label>'+button('write','AI cập nhật bản Anh',disabled)+(row.writer&&!['applied','abandoned','not_submitted'].includes(row.writer.state)?button('receive-prompt','Nhận prompt đã gửi'):'')+'<div class="vnActions">'+button('prepare','Chuẩn bị lại clip & ảnh',disabled)+'<button id="msDownload" '+(!row.clip||disabled?'disabled':'')+'>Tải gói cho Flow</button><button id="msOpenFlow">Mở Flow</button><button id="msImportResult">Nhập video kết quả</button></div><label>Phiên bản<select data-ms-version="'+s.id+'" data-part="'+p.id+'">'+versions.map(v=>'<option value="'+v.id+'" '+(v===c?'selected':'')+'>Bản '+v.version+'</option>').join('')+'</select></label></details>'+(error?'<p class="msError" role="alert">'+esc(error)+'</p>':'')+'</div></div>',
    '<button data-action="close-modal">Đóng</button>');
   document.querySelector('#modal').classList.add('vn58Modal');bindReferencePreview(s);
   const saveText=()=>{guard(id);row.vi=document.querySelector('#msVi')?.value??row.vi;row.manualFull=document.querySelector('#msEn')?.value??effectivePrompt(s,p);row.manualVoice=voiceInput(s,p);row.en=stripScript(row.manualFull);row.promptSource='manual';save();paintFlow(s,p);};
@@ -335,13 +352,14 @@
   if(motionBatch?.items.some(r=>r.s===s&&r.p.id===p.id))return {kind:'waiting',label:'Chờ gửi',why:'Trong hàng đợi'};
   const reason=createReason(s,p);return {kind:reason?'blocked':'waiting',label:reason?'Chưa sẵn sàng':'Chưa tạo',why:reason||'Bấm để xem prompt và tạo clip'};
  }
- async function createMissing(){
+ async function createMissing(){if(working||motionBatch||motionBatchStarting)return;motionBatchStarting=true;try{return await createMissingInner();}finally{motionBatchStarting=false;}}
+ async function createMissingInner(){
   if(working||motionBatch)return;
   const id=project.id,items=queueCandidates();if(!items.length)throw Error('Không có clip còn thiếu đủ điều kiện.');
   const status=await workflowLocalRequest('flow/simple/status');guard(id);motionRemote=status;
   if(!status.selection?.available||status.active_request||status.unresolved?.length)throw Error('Tài khoản Flow đang bận hoặc chưa sẵn sàng; kiểm tra lượt cũ trước.');
-  for(const {s,p}of items)ensurePrompt(s,p);
-  if(!confirm('Tạo '+items.length+' clip còn thiếu trên Flow · Omni 1.2 Flash, lần lượt từng clip? Mỗi clip là một lượt có thể dùng credit. Clip đã có giữ nguyên.'))return;
+  for(const {s,p}of items){ensurePrompt(s,p);state().rows[slot(s,p)].pipelineVersion=230;}
+  if(!confirm('Tạo '+items.length+' clip còn thiếu trên Flow, lần lượt từng clip? Mỗi clip tối đa 15 credit; tổng tối đa '+(items.length*15)+' credit. Clip đã có giữ nguyên.'))return;
   const queue={room:id,items,sent:0,done:0,cancelled:false,inputs:new Map(items.map(r=>[r.key,signature(r.s,r.p)])),account:status.selection.account_id,message:'Đang chuẩn bị hàng đợi…'};motionBatch=queue;render();
   try{
    for(const r of items){
@@ -358,7 +376,7 @@
     while(!queue.cancelled&&job.state!=='imported'){
      await readFlow(current,part,id);guard(id);
      if(job.state==='imported')break;
-     if(['unknown','missing','stale','failed','not_submitted'].includes(job.state)||job.importError)throw Error(job.message||'Lượt hiện tại chưa hoàn tất; dừng gửi thêm.');
+     if(['unknown','missing','stale','failed','not_submitted','cancelled'].includes(job.state)||job.importError)throw Error(job.message||'Lượt hiện tại chưa hoàn tất; dừng gửi thêm.');
      await new Promise(resolve=>setTimeout(resolve,1500));
     }
     if(job.state==='imported')queue.done++;
@@ -392,7 +410,7 @@
    return items.length?'<div class="vnSceneTiles">'+items.map(({s,p,key})=>{const st=values.get(key),c=chosenClip(s,p.id);return '<button type="button" class="vnTile '+st.kind+'" data-ms="detail" data-ms-scene="'+s.id+'" data-part="'+p.id+'" title="'+esc(st.why)+'"><div class="vnThumb"><img loading="lazy" src="'+esc(c?.tail||displayFrame(s))+'" alt="Khung cảnh '+(s.index+1)+'"><span class="vnBadge">'+esc(st.label)+'</span>'+(c&&assets.has(c.asset)?'<span class="vnPlay">▶︎</span><small class="vnDuration">'+c.duration.toFixed(1)+'s</small>':'')+(st.kind==='running'?'<span class="vnSpinner"></span>':'')+'</div><b>Cảnh '+(s.index+1)+(clipParts(s).length>1?' · '+p.id:'')+'</b><small>'+esc(st.why)+'</small></button>';}).join('')+'</div>':'';
   }).join('');
   const history=state().lastBatch?.message||'';
-  return node('node-motion-clips',1080,70,port('in')+port('out')+'<header><strong>Video Veo</strong><span>'+finished+' xong · '+counts.running+' đang tạo</span></header><div class="nodeBody"><div class="vn43 vn58"><div class="vnSummary"><span>'+project.scenes.length+' cảnh · '+list.length+' clip</span><div>'+action('filter','Tất cả',false,'data-filter="all" aria-pressed="'+!filter+'"')+action('filter','Cần xem '+(counts.done+counts.error+counts.check),false,'data-filter="review" aria-pressed="'+filter+'"')+'</div></div><progress max="'+Math.max(1,list.length)+'" value="'+finished+'" aria-label="Số clip đã nhận"></progress><small>'+finished+'/'+list.length+' clip đã nhận · '+counts.running+' đang tạo · '+(counts.error+counts.check)+' cần kiểm tra</small><div class="vnTiles '+(list.length>6?'many':'')+'">'+(groups||'<p>'+(list.length?'Không có clip cần xem.':'Phân tích video và chọn ảnh tham chiếu trước khi tạo clip.')+'</p>')+'</div><div class="vnActions">'+(motionBatch?action('batch-cancel','Dừng gửi thêm ('+motionBatch.sent+'/'+motionBatch.items.length+')'):action('create-missing','▶︎ Tạo toàn bộ '+candidates.length+' clip còn thiếu',working||!candidates.length||!motionRemote?.selection?.available||!!motionRemote?.active_request||!!motionRemote?.unresolved?.length))+action('approve-completed','✓ Duyệt '+counts.done+' clip xong',working||!!motionBatch||!counts.done)+'</div>'+(motionBatch?'<p role="status">'+esc(motionBatch.message)+'</p>':history?'<small role="status">'+esc(history)+'</small>':'')+(error?'<p class="vnWarn" role="alert">'+esc(error)+'</p>':'')+'<details class="vnAdvanced"><summary>Kiểm tra và lịch sử</summary>'+action('node-history','Xem lịch sử')+action('open-flow','Mở Flow')+action('refresh-flow','Đọc lại kết nối')+note()+action('clear','Dọn clip tạm của nhánh',working||!!motionBatch)+'</details></div></div>','msNode msVideoNode veo43','',440);
+  return node('node-motion-clips',1080,70,port('in')+port('out')+'<header><strong>Video Veo</strong><span>'+finished+' xong · '+counts.running+' đang tạo</span></header><div class="nodeBody"><div class="vn43 vn58"><div class="vnSummary"><span>'+project.scenes.length+' cảnh · '+list.length+' clip</span><div>'+action('filter','Tất cả',false,'data-filter="all" aria-pressed="'+!filter+'"')+action('filter','Cần xem '+(counts.done+counts.error+counts.check),false,'data-filter="review" aria-pressed="'+filter+'"')+'</div></div>'+videoSettings(null,null,working||!!motionBatch)+'<progress max="'+Math.max(1,list.length)+'" value="'+finished+'" aria-label="Số clip đã nhận"></progress><small>'+finished+'/'+list.length+' clip đã nhận · '+counts.running+' đang tạo · '+(counts.error+counts.check)+' cần kiểm tra</small><div class="vnTiles '+(list.length>6?'many':'')+'">'+(groups||'<p>'+(list.length?'Không có clip cần xem.':'Phân tích video và chọn ảnh tham chiếu trước khi tạo clip.')+'</p>')+'</div><div class="vnActions">'+(motionBatch?action('batch-cancel','Dừng gửi thêm ('+motionBatch.sent+'/'+motionBatch.items.length+')'):action('create-missing','▶︎ Tạo toàn bộ '+candidates.length+' clip còn thiếu',working||!candidates.length||!motionRemote?.selection?.available||!!motionRemote?.active_request||!!motionRemote?.unresolved?.length))+action('approve-completed','✓ Duyệt '+counts.done+' clip xong',working||!!motionBatch||!counts.done)+'</div>'+(motionBatch?'<p role="status">'+esc(motionBatch.message)+'</p>':history?'<small role="status">'+esc(history)+'</small>':'')+(error?'<p class="vnWarn" role="alert">'+esc(error)+'</p>':'')+'<details class="vnAdvanced"><summary>Kiểm tra và lịch sử</summary>'+action('node-history','Xem lịch sử')+action('open-flow','Mở Flow')+action('refresh-flow','Đọc lại kết nối')+note()+action('clear','Dọn clip tạm của nhánh',working||!!motionBatch)+'</details></div></div>','msNode msVideoNode veo43','',440);
  }
 
  const beforeRender=render;render=function(...args){const value=beforeRender(...args);if(!isMotion())return value;document.querySelectorAll('#node-motion-kit,#node-frames,#node-videos,#node-clips,.frameNode,.clipNode').forEach(n=>n.remove());document.querySelector('#nodes').insertAdjacentHTML('beforeend',clipsNode());document.body.classList.add('motionStudio');requestAnimationFrame(()=>{layoutRows();drawWires();paintMinimap();});return value;};
@@ -404,7 +422,7 @@
  function resultState(s,p,c){
   if(!c)return {state:'waiting',why:'Chưa có kết quả'};
   if(!assets.has(c.asset))return {state:'error',why:'Thiếu file kết quả'};
-  if(!p||!clipTimingInfo(c,p).ok||Math.abs(c.slotStart-p.start)>.002||Math.abs(c.slotEnd-p.end)>.002)return {state:'review',why:'Clip không khớp mốc nguồn'};
+  if(!p||(c.motionMode==='agent'?!(Number.isFinite(c.duration)&&c.duration>0):!clipTimingInfo(c,p).ok)||Math.abs(c.slotStart-p.start)>.002||Math.abs(c.slotEnd-p.end)>.002)return {state:'review',why:'Clip không khớp mốc nguồn'};
   if(c.generationSignature!==signature(s,p))return {state:'review',why:'Tham khảo hoặc prompt đã đổi'};
   return {state:'ready',why:'Khớp mốc và đầu vào'};
  }
@@ -418,7 +436,7 @@
  const oldApproved=frameApproved;frameApproved=function(s){return isMotion()?assets.has(project.source?.asset)&&referencePlan(s).length>0&&referencePlan(s).length<=5:oldApproved(s);};
  const oldSignature=directSignature;directSignature=async(s,part,kind)=>isMotion()&&kind==='video'?signature(s,clipParts(s).find(p=>p.id===part)):oldSignature(s,part,kind);
  const oldRequest=workflowLocalRequest;workflowLocalRequest=function(path,body){if(isMotion()&&path.startsWith('flow/')&&body?.confirm_send===true)throw Error('Motion Studio dùng lệnh video edit; không gửi nhầm clip nguồn sang chế độ tạo từ ảnh.');return oldRequest(path,body);};
- document.addEventListener('change',e=>{if(!isMotion())return;if(e.target.matches('[data-ms-version]')){if(working)return render();const s=sceneBy(e.target.dataset.msVersion),p=e.target.dataset.part;if(s?.clips.some(c=>c.id===e.target.value&&c.part===p)){s.chosen[p]=e.target.value;save();render();if(document.querySelector('#modal')?.open&&document.querySelector('[data-ms-detail]'))showDetail(s,clipParts(s).find(part=>part.id===p));}return;}if(!e.target.matches('[data-ms-scope]'))return;if(working)return render();const role=e.target.dataset.msScope;state().scope=state().scope.filter(k=>k!==role);if(e.target.checked)state().scope.push(role);state().approvedInput=null;save();render();});
+ document.addEventListener('change',e=>{if(!isMotion())return;if(e.target.matches('[data-ms-setting]')){const field=e.target,s=field.dataset.msScene?sceneBy(field.dataset.msScene):null,p=s&&clipParts(s).find(p=>p.id===field.dataset.part);if(s&&!p)return;if(working||motionBatch||s&&flowPending(state().rows[slot(s,p)]?.flowJob))return render();const value={...videoOptions(s,p)};if(field.dataset.msSetting==='aspect')value.aspect=field.value;else value.browser_visibility=field.checked?'headless':'headed';if(s)(state().rows[slot(s,p)]??={}).videoOptions=value;else state().videoOptions=value;save();render();if(s)showDetail(s,p);return;}if(e.target.matches('[data-ms-version]')){if(working)return render();const s=sceneBy(e.target.dataset.msVersion),p=e.target.dataset.part;if(s?.clips.some(c=>c.id===e.target.value&&c.part===p)){s.chosen[p]=e.target.value;save();render();if(document.querySelector('#modal')?.open&&document.querySelector('[data-ms-detail]'))showDetail(s,clipParts(s).find(part=>part.id===p));}return;}if(!e.target.matches('[data-ms-scope]'))return;if(working)return render();const role=e.target.dataset.msScope;state().scope=state().scope.filter(k=>k!==role);if(e.target.checked)state().scope.push(role);state().approvedInput=null;save();render();});
  document.addEventListener('click',e=>{const b=e.target.closest('[data-ms]');if(!b||!isMotion())return;e.preventDefault();e.stopPropagation();const a=b.dataset.ms,angle=document.getElementById('msAngle')?.value||'front',s=sceneBy(b.dataset.msScene),p=s&&clipParts(s).find(p=>p.id===b.dataset.part);
   if(a==='create-missing'){createMissing().catch(e=>toast(e.message));return;}
   if(a==='batch-cancel'){if(motionBatch){motionBatch.cancelled=true;motionBatch.message='Đã dừng gửi thêm; giữ lượt đang chạy.';render();}return;}
@@ -436,13 +454,29 @@
   if(a==='flow-history'){const row=s&&p&&state().rows[slot(s,p)];const jobs=[...(row?.flowHistory||[]),...(row?.flowJob?[row.flowJob]:[])];modal('Lịch sử tạo video',jobs.length?jobs.map(j=>'<section><b>'+esc(j.state)+'</b><p>'+esc(j.message||'')+'</p><small>'+esc(j.id)+'</small></section>').join(''):'<p>Chưa có lượt tạo.</p>','<button data-action="close-modal">Đóng</button>');return;}
   if(a==='flow-create'){if(s&&p)run(id=>createFlow(s,p,id));return;}
   if(a==='flow-read'){if(s&&p)readFlow(s,p,project.id).catch(e=>toast(e.message));return;}
-  if(a==='flow-stop'){const job=s&&p&&state().rows[slot(s,p)]?.flowJob;if(job)request('stop',{room_id:project.id,request_id:job.id}).then(()=>readFlow(s,p,project.id)).catch(e=>toast(e.message));return;}
-  if(a==='flow-release'){const job=s&&p&&state().rows[slot(s,p)]?.flowJob;if(job&&confirm('Cho phép tạo lượt mới? Lượt cũ vẫn giữ; lượt mới có thể dùng thêm credit.'))run(async id=>{if(job.record?.state==='unknown')await workflowLocalRequest('flow/simple/review/'+job.id,{confirm_no_result:true});guard(id);job.state='abandoned';await storeProject();showDetail(s,p);});return;}
+  if(a==='flow-stop'){
+   const job=s&&p&&state().rows[slot(s,p)]?.flowJob;if(!job)return;
+   job.cancelRequested=true;if(motionBatch)motionBatch.cancelled=true;
+   if(!job.dispatched&&job.state==='prepared'){job.state='cancelled';job.message='Đã hủy trước khi gửi tạo.';storeProject();paintFlow(s,p);return;}
+   job.message='Đang yêu cầu dừng trong app…';paintFlow(s,p);
+   request('stop',{room_id:project.id,request_id:job.id}).then(()=>readFlow(s,p,project.id)).catch(e=>{job.message='Đã yêu cầu dừng; '+e.message;storeProject();paintFlow(s,p);});return;
+  }
+  if(a==='flow-release'){
+   const job=s&&p&&state().rows[slot(s,p)]?.flowJob;
+   if(job&&confirm('Cho phép một lượt mới có thể tốn thêm credit? Kết quả và chi phí lượt cũ vẫn chưa được đối soát; giữ toàn bộ lịch sử.'))run(async id=>{
+    const record=await request('jobs/'+encodeURIComponent(job.id)+'?room_id='+encodeURIComponent(id));guard(id);
+    if(record.state==='unknown'){
+     const status=await workflowLocalRequest('flow/simple/status');
+     await request('jobs/'+encodeURIComponent(job.id)+'/allow-new',{room_id:id,confirm_new_request:true,acknowledge_possible_prior_charge:true,selection_token:status.selection?.token});
+    }else if(!['done','failed'].includes(record.state))throw Error('Lượt chưa kết thúc; dừng hoặc đọc lại trước.');
+    job.record=record;job.state='abandoned';await storeProject();await refreshNodeFlow(id);showDetail(s,p);
+   });return;
+  }
   if(a==='scene-clip'){if(s)run(id=>showSceneClip(s,id));return;}
   if(a==='open-flow'){openFlow(project.id).catch(e=>toast(e.message));return;}
   if(a==='import'){if(s&&p)chooseResult(s,p);return;}if(a==='view'){const c=s&&p&&chosenClip(s,p.id);if(c){modal('Kết quả Motion Studio · bản '+c.version,'<video controls playsinline style="width:100%;max-height:65vh" src="'+esc(mediaUrl(c.asset))+'"></video><p>Rà mặt, trang phục, sản phẩm, tay và chuyển động trước khi ghép.</p>','<button id="msAcceptResult" class="primary">Đã xem · dùng bản này</button>');document.querySelector('#msAcceptResult').onclick=async()=>{try{if(working||sceneBy(s.id)!==s||chosenClip(s,p.id)!==c)throw Error('Cảnh hoặc phiên bản đang xem đã đổi.');const status=resultState(s,clipParts(s).find(part=>part.id===p.id),c);if(status.state!=='ready')throw Error(status.why);c.reviewDecision={status:'accepted',at:Date.now()};s.chosen[p.id]=c.id;s.receivedClipIds=[...new Set([...(s.receivedClipIds||[]),c.id])];await storeProject();closeModal();render();}catch(e){toast(e.message);}};}return;}
   run(async id=>{if(a==='approve'){await references();guard(id);state().approvedInput=kitInput();await storeProject();return;}if(a==='kit-use'){const image=state().kit.find(i=>i.id===b.dataset.id);if(!image)return;if(!image.approved&&image.input!==originalReferenceInput())throw Error('Ảnh bộ cũ; tham khảo đã đổi.');image.approved=!image.approved;state().approvedInput=null;await storeProject();return;}if(a==='kit-create')return makeKit(angle,id);if(a==='kit-receive'){for(const job of state().kitJobs.filter(j=>!['imported','abandoned','not_submitted'].includes(j.state)))await receiveKit(job,id);return;}if(a==='clear'){await request('clear',{room_id:id});guard(id);state().source=null;for(const r of Object.values(state().rows)){delete r.clip;delete r.preparedInput;}await storeProject();toast('Đã dọn clip tạm; giữ nguồn, tham khảo và kết quả đã nhập.');return;}if(!s||!p)throw Error('Không tìm thấy cảnh.');if(a==='prepare')return showHandoff(s,p,id);if(a==='write')return writePrompt(s,p,id);if(a==='receive-prompt')return receivePrompt(s,p,id);});
  });
  const timer=setInterval(()=>{const api=window.SceneForgeWorkflow;if(!api?.openRoom)return;clearInterval(timer);const open=api.openRoom;api.openRoom=async data=>{if(working)throw Error('Đợi Motion Studio hoàn tất thao tác hiện tại.');const result=await open(data);document.body.classList.toggle('motionStudio',isMotion());return result;};const flush=api.flushRoom;api.flushRoom=async(...args)=>{if(motionBatch)motionBatch.cancelled=true;if(working)throw Error('Đợi thao tác Motion Studio trước khi đổi phòng.');return flush(...args);};},25);
- window.SFMotionStudio={isMotion,state,signature,references,prepare,kitInput,defaultPrompt,refreshNodeFlow,createMissing,approveCompleted,queueCandidates,nodeState,batch:()=>motionBatch,ensurePrompt,referencePlan,effectivePrompt,readFlow,createFlow,showDetail,clipState,rows,focusNode,openFlow,compactDraft,measurementSummary,working:()=>working};
+ window.SFMotionStudio={isMotion,state,signature,videoOptions,references,prepare,kitInput,defaultPrompt,refreshNodeFlow,createMissing,approveCompleted,queueCandidates,nodeState,batch:()=>motionBatch,ensurePrompt,referencePlan,effectivePrompt,readFlow,createFlow,showDetail,clipState,rows,focusNode,openFlow,compactDraft,measurementSummary,working:()=>working};
 })();

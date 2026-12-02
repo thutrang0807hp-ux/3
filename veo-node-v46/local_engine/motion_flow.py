@@ -41,7 +41,6 @@ class MotionFlow:
    self.owned(rid,body.get('room_id'))
    if f.busy():raise HTTPException(409,'Có lượt đang chạy thật; chưa cho phép gửi thêm.')
    record=self.owned(rid,body.get('room_id'));meta=f.ledger.metadata(rid)
-   if not str(meta.get('room_id','')).startswith('motion-test-'):raise HTTPException(409,'Chỉ mở lượt mới cho lịch sử của công cụ test.')
    if record['state']!='unknown':raise HTTPException(409,'Lượt cũ không còn trạng thái chưa rõ; đọc lại trước.')
    selection=f.account_bridge.selection()if f.account_bridge else{}
    if not selection.get('available')or selection.get('account_id')!=meta.get('account_id')or body.get('selection_token')!=selection.get('token'):
@@ -212,7 +211,7 @@ class MotionFlow:
 def install_motion_flow(app,sources,flow):
  service=MotionFlow(sources,flow);sources.flow_edit_available=True
  @app.get('/local-api/motion-studio/upload-support')
- async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':229,'motion_auto_approval_cap':15,'motion_browser_visibility':True,'agent_framing':True,'settled_motion_stop':True,'existing_agent_defaults':True,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
+ async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':230,'motion_node_agent':True,'motion_auto_approval_cap':15,'motion_browser_visibility':True,'agent_framing':True,'settled_motion_stop':True,'existing_agent_defaults':True,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
  @app.post('/local-api/motion-studio/jobs')
  async def submit(body:dict):return await service.submit(body)
  @app.get('/local-api/motion-studio/jobs/{rid}')
