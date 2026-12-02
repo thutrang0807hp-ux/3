@@ -1,6 +1,6 @@
 # SceneForge v46.230 full portable Windows package
 
-This ZIP contains a complete fresh application, rather than an updater that depends on an older installation. Download it from the [GitHub release](https://github.com/thutrang0807hp-ux/3/releases/tag/sceneforge-portable-v46-230-20261202).
+This ZIP contains a complete fresh application, rather than an updater that depends on an older installation. The built ZIP is delivered as a workspace artifact. A GitHub release draft exists, but release asset upload is currently blocked by the build environment network policy for `uploads.github.com`; no public GitHub download is claimed.
 
 Extract the entire `SceneForge` directory to a new writable short path and run `START-SceneForge.cmd`. The first run verifies the package, sets paths relative to the extracted location, and provisions bundled engines. Sign in to Google/Flow again. Windows 10/11 x64 and internet access for online services are required. Allow at least 5 GB free before adding personal media.
 
