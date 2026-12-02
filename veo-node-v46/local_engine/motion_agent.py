@@ -171,8 +171,8 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    credits=agent.gate_quoted_credits(title)
    observed['credit_gate']={'title':title,'credits':credits,'visible_live_gates':await p.locator(agent.LIVE_GATE).count()}
    await capture('credit_confirmation')
-   if agent.gate_quotes_more(title,1)is not False or credits!=12:
-    raise UiSelectorDriftError(detail=f'Chỉ tự duyệt đúng 1 video, 12 credit; đề nghị hiện tại: {title}. Chưa bấm Approve.')
+   if agent.gate_quotes_more(title,1)is not False or not isinstance(credits,int)or not 0<credits<=15:
+    raise UiSelectorDriftError(detail=f'Chỉ tự duyệt đúng 1 video, tối đa 15 credit; đề nghị hiện tại: {title}. Chưa bấm Approve.')
    # The SDK clicks only Approve, then verifies it became read-only.
    # Its existing one-approval-per-run guard still blocks a genuine second request.
    await super()._approve_gate(p,baseline_gates)
@@ -250,7 +250,7 @@ async def run_agent_motion(page,request,*,project_id,save,poll_timeout_s,downloa
    event('motion.agent_ready')
    # User-selected Flow Agent defaults are authoritative. Do not open/read/write
    # the model pane or restore a snapshot: the SDK generation/gate path works
-   # independently of apply_defaults. The exact one-video/12-credit guard remains.
+   # independently of apply_defaults. The one-video/15-credit cap remains.
    aspect=os.environ.get('SCENEFORGE_MOTION_AGENT_ASPECT')
    if aspect:
     phase='agent_framing'

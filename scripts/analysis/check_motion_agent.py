@@ -85,10 +85,18 @@ async def main():
    await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=20,download=True,on_started=None)
    assert (await page.evaluate('log'))['approvals']==1,'hidden/nested duplicate blocked the single real gate'
    scenario.pop('mirrors')
+   scenario['gateTitle']='Would you like me to kick off this 1 video generation, costing 15 credits?'
+   result=await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=20,download=True,on_started=None)
+   assert result.local_path.read_bytes()==raw and (await page.evaluate('log'))['approvals']==1,'15-credit video not approved exactly once'
    scenario['gateTitle']='Would you like me to kick off this 1 video generation, costing 60 credits?'
    try:await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=10,download=True,on_started=None)
-   except Exception as e:assert '12 credit' in str(e),str(e)
+   except Exception as e:assert '15 credit' in str(e),str(e)
    else:raise AssertionError('60 credits approved')
+   assert (await page.evaluate('log'))['approvals']==0
+   scenario['gateTitle']='Would you like me to kick off this 1 video generation, costing 16 credits?'
+   try:await adapter.run_agent_motion(page,request,project_id='11111111-1111-4111-8111-111111111111',save=save,poll_timeout_s=10,download=True,on_started=None)
+   except Exception as e:assert '15 credit' in str(e),str(e)
+   else:raise AssertionError('16 credits approved')
    assert (await page.evaluate('log'))['approvals']==0
    scenario.pop('gateTitle')
    scenario['providerFailure']=True

@@ -212,7 +212,7 @@ class MotionFlow:
 def install_motion_flow(app,sources,flow):
  service=MotionFlow(sources,flow);sources.flow_edit_available=True
  @app.get('/local-api/motion-studio/upload-support')
- async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':228,'motion_browser_visibility':True,'agent_framing':True,'settled_motion_stop':True,'existing_agent_defaults':True,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
+ async def upload_support():return {'upload_dialog_wait':True,'confirm_upload_terms':True,'version':229,'motion_auto_approval_cap':15,'motion_browser_visibility':True,'agent_framing':True,'settled_motion_stop':True,'existing_agent_defaults':True,'agent_motion':True,'flexible_result_duration':True,'two_turn_prompt':True,'explicit_new_request':True}
  @app.post('/local-api/motion-studio/jobs')
  async def submit(body:dict):return await service.submit(body)
  @app.get('/local-api/motion-studio/jobs/{rid}')

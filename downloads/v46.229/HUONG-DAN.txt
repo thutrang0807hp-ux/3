@@ -1,0 +1,6 @@
+SceneForge .229 — tự duyệt tối đa 15 credit
+
+Tắt app/test, cài .229 vào đúng thư mục SceneForge, mở lại rồi chạy test 2.4.15.
+Tự Approve đúng một video khi đọc rõ số lượng và giá nguyên dương tối đa 15 credit. 12 và 15 được chấp nhận; 16, 60 và mọi mức trên 15 bị chặn. Không đọc được giá/số lượng hoặc yêu cầu thêm lượt thì không duyệt. Không chọn Always approve in project.
+Giữ prompt English/Image roles, headless, tỷ lệ/model, upload, Dừng/Hủy, queue và download. Không tự gửi lại lượt cũ hoặc tự bấm lại hộp từ lượt cũ đã kết thúc trong app.
+Kiểm thử Chromium headless/provider giả lập đã qua: 12/15 duyệt một lần và nhận file; 16/60 không duyệt; đề nghị thứ hai bị chặn. Chưa xác minh Flow thật/Windows.

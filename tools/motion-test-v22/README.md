@@ -1,11 +1,9 @@
-# Motion Studio Test V2.4.14
+# Motion Studio Test V2.4.15
 
-Giữ companion .228 đang dùng. Đóng test cũ và mở SceneForge-Motion-Test-V2.4.14-Single-Message.exe. ZIP thay thế: giải nén và chạy START-MOTION-TEST.cmd.
+Tắt app/test, cài companion .229 vào đúng thư mục SceneForge hiện dùng, mở lại app rồi chạy test 2.4.15. ZIP thay thế: giải nén và chạy START-MOTION-TEST.cmd.
 
-Prompt Motion mặc định giữ nguyên từng chữ đoạn English “Video generation command (execute in 1 turn)” / FIRST analyze_artifact / SECOND generate_video_with_references đã được người dùng chốt. Sau đó là REFERENCE IMAGE ROLES với mô tả PERSON/PRODUCT/BACKGROUND đúng văn bản đã đồng ý, đánh số theo ảnh thực tế. Trang phục có vai trò OUTFIT. Chỉ ghép thêm mô tả riêng người dùng đã nhập nếu có, không tự thêm quy tắc, lệnh R1/R2-only, model, tỷ lệ hoặc giá vào prompt. Giữ prompt sửa tay qua thay đổi đầu vào/chế độ.
+Theo yêu cầu mới, tự Approve đúng một video với giá đọc được là số nguyên dương tối đa 15 credit. Chấp nhận 12 hoặc 15; chặn 16, 60 và mọi giá trên 15. Không đọc được giá/số lượng hoặc đề nghị nhiều video thì không Approve. Không chọn Always approve in project; không duyệt thêm đề nghị thứ hai trong cùng lượt. Các giới hạn thấp hơn được cài riêng trong SDK vẫn được giữ nếu có.
 
-Chỉ giảm hai khoảng cập nhật cục bộ từ 3 giây xuống 1 giây: worker đọc trạng thái companion, giao diện đọc lịch sử test. Các yêu cầu này đọc trạng thái lưu trong máy, không trực tiếp gửi lại lệnh tạo. SDK Flow vẫn theo dõi như cũ; download file Google và kiểm tra hash không thay đổi. Phần tối ưu chỉ giảm tối đa vài giây chờ hiển thị, không tăng tốc phân tích/render hoặc băng thông CDN của Google.
+Giữ nguyên prompt English và REFERENCE IMAGE ROLES đã chốt từ 2.4.14, mô tả tự nhập, thứ tự ảnh, uploader, headless/headed, khung hình/x1, giữ model, Dừng/Hủy và dọn queue/download. Hai khoảng cập nhật cục bộ vẫn 1 giây. Không tự gửi lại lượt cũ bị chặn 15 credit.
 
-Giữ tài khoản, uploader, headless/headed, tỷ lệ dọc/ngang, x1, model, tự Approve đúng một video 12 credit, Dừng/Hủy, đối soát hàng đợi, nhận/download MP4. Không cần cài lại companion.
-
-Đã kiểm thử trình duyệt với provider giả lập: nguyên văn prompt, thứ tự/vai trò ảnh khi 3 hoặc 5 ảnh, ghi chú, sửa tay/reset, kết quả/historical download, hủy và tạo lượt mới. Chưa xác minh Windows/Flow thật hoặc thời gian render thực tế.
+Kiểm thử Chromium giả lập: 12 và 15 duyệt một lần và nhận file; 16/60 không duyệt; hộp ẩn/lồng trùng không bị đếm thêm; đề nghị tạo thứ hai bị chặn; source/role images/download còn nguyên. Chưa xác minh Flow thật/Windows.

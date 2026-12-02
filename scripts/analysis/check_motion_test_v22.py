@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory()as folder:
    if self.path=='/local-api/health':return self.send({'service':'sceneforge-local'})
    if self.path=='/':return self.send(b'<html>Companion fixture</html>','text/html')
    assert self.headers.get('Cookie')=='session=fixture','bridge cookie missing'
-   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':228,'motion_browser_visibility':True,'agent_framing':True,'settled_motion_stop':True,'agent_motion':True,'flexible_result_duration':True,'existing_agent_defaults':True,'two_turn_prompt':True,'explicit_new_request':True})
+   if self.path=='/local-api/motion-studio/upload-support':return self.send({'upload_dialog_wait':True,'confirm_upload_terms':True,'version':229,'motion_auto_approval_cap':15,'motion_browser_visibility':True,'agent_framing':True,'settled_motion_stop':True,'agent_motion':True,'flexible_result_duration':True,'existing_agent_defaults':True,'two_turn_prompt':True,'explicit_new_request':True})
    if self.path=='/local-api/motion-studio/status':return self.send({'automatic_flow_edit':True})
    if self.path=='/local-api/status':return self.send({'accounts':[{'service':'flow','id':'account','name':'Fixture Flow'}]})
    if self.path=='/local-api/flow/simple/status':return self.send({'selection':selection,'active_request':None,'unresolved':unresolved})
