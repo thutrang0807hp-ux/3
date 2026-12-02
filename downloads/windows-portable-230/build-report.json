@@ -1,0 +1,14 @@
+{
+  "version": "2026.12.02.46230",
+  "file": "SceneForge-Portable-v46.230-Windows-x64.zip",
+  "sha256": "d0236aac95c38b550ca63c0c330e7189ccb3ad11ee2a7035b4bb2eccb26e6b74",
+  "bytes": 937009720,
+  "expanded_bytes": 1859758513,
+  "files": 9518,
+  "python_modules_compiled": 149,
+  "released_files_verified": 98,
+  "zip_crc_and_all_hashes_verified": true,
+  "windows_execution_tested": false,
+  "live_google_generation_tested": false,
+  "user_data_included": false
+}
