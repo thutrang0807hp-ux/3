@@ -1,0 +1,462 @@
+{
+  "version": "2026.12.02.46231",
+  "file": "SceneForge-Update-20261202-v46.231-Motion-Assembly-Timeline.exe",
+  "bytes": 54312960,
+  "sha256": "97718ed9f05f69af3d5ff1268c507a8341504af40a1433c3d8b3bb424bdb6ea4",
+  "baseline_version": "2026.12.02.46230",
+  "baseline_sha256": "7cce8d8bf49c1a2cbec0153f7b5c5730e51b28d715d40310940c88b011485c38",
+  "changed_files": [
+    "app/dist/web-demo/workflow.html"
+  ],
+  "other_baseline_files_preserved": true,
+  "embedded_files_verified": true,
+  "launcher_code_unchanged": true,
+  "minimum_patch": "2026.11.04.4662",
+  "files": [
+    {
+      "path": "app/local_engine/cpu_analysis.py",
+      "bytes": 19351,
+      "sha256": "802167d3a325ca28c8a931ab9159eef81eb518c12cc954fa1364d2a7e10404b9"
+    },
+    {
+      "path": "app/local_engine/cpu_worker.py",
+      "bytes": 12130,
+      "sha256": "db2f5a6573bacace9ea37b692196d83589dd535630b02612a1131b0cdc1101fc"
+    },
+    {
+      "path": "app/local_engine/cpu_checkpoint.py",
+      "bytes": 1271,
+      "sha256": "88c5799d4aaf754612c8d0cfd4926d37893da2da5ec035c23f969c3bec856056"
+    },
+    {
+      "path": "app/local_engine/motion.py",
+      "bytes": 6475,
+      "sha256": "e389e7de2a0f7a8eea94e0c37c5b0891ef99a82dc740e2611568758706c82d79"
+    },
+    {
+      "path": "app/local_engine/local_scene_analyzer.py",
+      "bytes": 17070,
+      "sha256": "786565139c7f3157d5806f0c357a1a38bb63d6af053eead55b94e50572bb9315"
+    },
+    {
+      "path": "app/local_engine/region_tracking.py",
+      "bytes": 3792,
+      "sha256": "f9efe4c41fccfcc72625f3c39b734aa90c381754433f5ffad587e0da912f58a7"
+    },
+    {
+      "path": "app/local_engine/flow_cli_progress.py",
+      "bytes": 7227,
+      "sha256": "7f5e059eb1e5e13e2c308d914540d298697a4706697d5070065a3cfe2b459fa3"
+    },
+    {
+      "path": "app/local_engine/flow_native_pipeline.py",
+      "bytes": 16523,
+      "sha256": "58c84da88b073f23b6e956c4698e48515ddcbaadb001065cbc0d3f0567a54a0d"
+    },
+    {
+      "path": "app/local_engine/flow_ui_session.py",
+      "bytes": 4227,
+      "sha256": "acb20c126c124e1c64b2fa23750243d9a2408b613f46b2da2ecb1d66301f33c0"
+    },
+    {
+      "path": "app/local_engine/gemini_watermark.py",
+      "bytes": 2366,
+      "sha256": "edd228136a46d0f2e891339d04a8f1bd2769f78897a644f1e21ba55fd08a5bfa"
+    },
+    {
+      "path": "app/local_engine/gemini_native.py",
+      "bytes": 7768,
+      "sha256": "24c78a8ca72c6dc7c34d7bb19a389926db7338b88c2703f3efdd99b451ba5c99"
+    },
+    {
+      "path": "app/local_engine/gemini_browser.py",
+      "bytes": 10699,
+      "sha256": "dbefef2fa6499ec39d878220d96ceb01e43fa1202eb94dc86f8591ef78ce1786"
+    },
+    {
+      "path": "app/local_engine/browser_bridge.py",
+      "bytes": 23319,
+      "sha256": "356976420752410e55751c7012d608fe2855f58ffbd7f2ff3af2bc507bd8554e"
+    },
+    {
+      "path": "app/local_engine/gemini_image_results.py",
+      "bytes": 5779,
+      "sha256": "85e2b386f076a2205145dbd25d8ab7979fcc844b4f5e3cc224fba7fcb474144a"
+    },
+    {
+      "path": "app/local_engine/gemini_chat_worker.py",
+      "bytes": 9900,
+      "sha256": "71f70c6fa744b9e459e9857b3c5e480a84370be714290357f7fac00e83bfcd7b"
+    },
+    {
+      "path": "app/local_engine/flow_web_login.py",
+      "bytes": 18166,
+      "sha256": "3dbd1651dc3c9722350e8b5b30c6a77cd3d0475ef825e4bb7fc0bb5e076c99fc"
+    },
+    {
+      "path": "app/local_engine/browser_profiles.py",
+      "bytes": 9299,
+      "sha256": "8405c654d7df1f23e6d54e64b94b1af8e341b0778e867608e059303a9c488f20"
+    },
+    {
+      "path": "app/local_engine/desktop_icon.py",
+      "bytes": 5142,
+      "sha256": "986149c839b1ab0b01428b88db03f6a69656bd5919b299f88900e8b3bbf069ab"
+    },
+    {
+      "path": "app/local_engine/export_save_as.py",
+      "bytes": 6751,
+      "sha256": "ce1c6d84577380b8ebd0935882af4d679eaaabdd5bb662fb365562a8de1dc248"
+    },
+    {
+      "path": "app/local_engine/fingerprints.py",
+      "bytes": 6544,
+      "sha256": "86356f8c39c46728d2d801a83154c0d57286bce3231f67b3721867963b526bc3"
+    },
+    {
+      "path": "app/local_engine/flow_background_session.py",
+      "bytes": 8226,
+      "sha256": "213cf08bcfb70ba355bfebcd5a78d07c3e2fc5912dfd188a14e9ea4c3a846b61"
+    },
+    {
+      "path": "app/local_engine/flow_gflow_cli.py",
+      "bytes": 28970,
+      "sha256": "e1871fccf75da2269d2357e48c08fe5577280eefbd470d2446d2c03c77c8288f"
+    },
+    {
+      "path": "app/local_engine/gemini_chat.py",
+      "bytes": 55447,
+      "sha256": "0f260e172a133af6a2283786dead46fc9376f867fb94e059794628f71fd0acbe"
+    },
+    {
+      "path": "app/local_engine/google_login.py",
+      "bytes": 17799,
+      "sha256": "dacdd5f9393e19c013ac0603ab8e540b6199c4f8ec1d61c7fb0a6cfb82365c4f"
+    },
+    {
+      "path": "app/local_engine/local_tts.py",
+      "bytes": 4900,
+      "sha256": "8c56853a7e91f83c6937bd1e6f366243f2749b9dcc6ae6da6a8d52d354ab4b75"
+    },
+    {
+      "path": "app/local_engine/monitoring.py",
+      "bytes": 9393,
+      "sha256": "dc172b390f2680f5eae61a5a584bb12dbc23ed80bc416a93c4ba02c2a67cb5f7"
+    },
+    {
+      "path": "app/local_engine/server.py",
+      "bytes": 41536,
+      "sha256": "6cb9ab45cb565c36ac81d8799a8f45de70e37ba06a3a47de92dd031836e6fcaa"
+    },
+    {
+      "path": "app/local_engine/storage_jobs.py",
+      "bytes": 16118,
+      "sha256": "69abc0c0def6bc36141eb77d158b2ad2c7bf810f610f30d4454bee9c485b23fb"
+    },
+    {
+      "path": "app/local_engine/timeline_export.py",
+      "bytes": 20754,
+      "sha256": "57b0d7b892d04efd6a78f1afbb4ed908b38ca4712b25839ce96084c68051d3b9"
+    },
+    {
+      "path": "app/local_engine/voice_previews.py",
+      "bytes": 4573,
+      "sha256": "16c4919ca3394a1a16513daff209cb9aece6df3063ea4c97694e870b84756e24"
+    },
+    {
+      "path": "app/local_engine/voice_previews_worker.py",
+      "bytes": 1382,
+      "sha256": "1677d210b52f43e7c0972992e25daf47c9fccdab45300d569d707bd8f6a36afc"
+    },
+    {
+      "path": "app/local_engine/voice_runtime.py",
+      "bytes": 2666,
+      "sha256": "fe09aec5da85a45720273bad1d81b21a1680bc5df9f8eed6968dea1ba9b44984"
+    },
+    {
+      "path": "app/local_engine/voice_runtime_worker.py",
+      "bytes": 1492,
+      "sha256": "bc8a76331ac8a24e77ea12d48ad01b393b86160b4fbe14125cba0a7a86ce016e"
+    },
+    {
+      "path": "app/local_engine/voice_worker.py",
+      "bytes": 6128,
+      "sha256": "d419e1baf5c8d4490d5b4208729069c91dcdbf7e904615f9b15d23b043f6b8f8"
+    },
+    {
+      "path": "app/local_engine/web_images.py",
+      "bytes": 26121,
+      "sha256": "e24b69de5c96b1989c4cb8ede74df9058212867b1a52adb017528d1d1485b332"
+    },
+    {
+      "path": "app/local_engine/profile_cache.py",
+      "bytes": 7373,
+      "sha256": "6581ae8eba0c39216272252a6da38db08dc7c6f938fcc305b0f5f12e23112095"
+    },
+    {
+      "path": "app/local_engine/simple_flow.py",
+      "bytes": 62166,
+      "sha256": "461b9411d772ed448626508dc0537dcadd603184a9e787dc85512c069647bba8"
+    },
+    {
+      "path": "app/local_engine/flow_credit.py",
+      "bytes": 4524,
+      "sha256": "833fa85ca1e8b7a6c4808b992feb41643a173f2ea9beef293b74158a7913be27"
+    },
+    {
+      "path": "app/local_engine/script_library.py",
+      "bytes": 11759,
+      "sha256": "241d19ab7daace4a0e35ff59fb6786f60f61e4ad8dc475387ad88d4341c4487f"
+    },
+    {
+      "path": "app/local_engine/script_composer.py",
+      "bytes": 6416,
+      "sha256": "0714cb5484b0565c725cc2b13132b2926f03c6365d36dbcd16f635cc1a924524"
+    },
+    {
+      "path": "app/local_engine/flow_video_options.py",
+      "bytes": 1853,
+      "sha256": "a367c1a37e39d6dbd1eb5c3ae468f5ff57f854fd2025e4a81d8a88657c816511"
+    },
+    {
+      "path": "app/local_engine/flow_settings.py",
+      "bytes": 16649,
+      "sha256": "6ad873da8490a3bcb23e25d1aeb1faa168d23f490e7a1451b90dae909eaaa262"
+    },
+    {
+      "path": "app/local_engine/flow_cli_bundle.py",
+      "bytes": 4499,
+      "sha256": "de1d8cb658fc7bee0d79c7eff1a07653d46f26636e041937059edd572e786e5a"
+    },
+    {
+      "path": "app/local_engine/flow_omni_runtime.py",
+      "bytes": 3887,
+      "sha256": "b510557eab1c40179dddfc968aa7a9571460bf6a74fd41273f286684a8a55737"
+    },
+    {
+      "path": "app/local_engine/video_import.py",
+      "bytes": 17953,
+      "sha256": "8ecd123da3fb3201c455f3355e54565718a1e2680f3f5030928e926a0320558c"
+    },
+    {
+      "path": "app/local_engine/library_api.py",
+      "bytes": 13713,
+      "sha256": "54e231995288b437b739a013421e519e6338a6788426f654edf1d1d02831f572"
+    },
+    {
+      "path": "app/local_engine/storage_lifecycle.py",
+      "bytes": 40349,
+      "sha256": "bcf5a099e494532c3ad732898aada880f39beca8c9c36dab4016829c2d381421"
+    },
+    {
+      "path": "app/local_engine/product_script.py",
+      "bytes": 13569,
+      "sha256": "dddd14d5dc7cd69378d3b7aa0a2bd629ad9cf04a0609f62e645d68d3a57bc004"
+    },
+    {
+      "path": "app/local_engine/motion_studio.py",
+      "bytes": 11519,
+      "sha256": "5acfa5b7f25f429ad7189910a9b3f1f7cb1ddf403edfc7e97bbe05f037933066"
+    },
+    {
+      "path": "app/local_engine/frame_capture.py",
+      "bytes": 3760,
+      "sha256": "b053cfc2c4aa49c186583bdbf56093db10eb0f86fa97e1dacf8006d4bee92f58"
+    },
+    {
+      "path": "app/scripts/browser-extension/manifest.json",
+      "bytes": 1395,
+      "sha256": "51be988514f730bf9b0fd4756c6b99e31b64f7c2163833abe64f9ed4a267002c"
+    },
+    {
+      "path": "app/scripts/browser-extension/popup.js",
+      "bytes": 9438,
+      "sha256": "2362368da6e6ad1e3cf9cb91c3a86eab18013ac6ab48ad7ea5503d8b9a8ad9b4"
+    },
+    {
+      "path": "app/scripts/browser-extension/popup.html",
+      "bytes": 2642,
+      "sha256": "e6409d04a35f26a7891e1654c21d332788b16e6a56007a4f5c6d0e0c425f36fc"
+    },
+    {
+      "path": "app/scripts/browser-extension/worker.js",
+      "bytes": 4975,
+      "sha256": "ab09a81d6eb4b1d57fa0a00254eb29f8b23981551ee5a88214507de6c772f716"
+    },
+    {
+      "path": "app/scripts/browser-extension/gemini-tab.js",
+      "bytes": 8308,
+      "sha256": "24c5f6c2fe82abeec57e5205164c64f09301c7b8f088219f368bca2200692cf2"
+    },
+    {
+      "path": "app/scripts/browser-extension/gemini-worker.js",
+      "bytes": 7981,
+      "sha256": "17ace289dbba13c576538a3be9a57d8354623615ddb13896c07817fe52123106"
+    },
+    {
+      "path": "app/scripts/browser-extension/gemini-auto.js",
+      "bytes": 4133,
+      "sha256": "dcf01a57c3ac503fdddc3d394f4b1a43362ba65f89a42e13877423c4ad71d953"
+    },
+    {
+      "path": "app/scripts/browser-extension/sceneforge-local.js",
+      "bytes": 345,
+      "sha256": "8fb3d201398624caa74aad394cfecd15c864ba399be9e179f5dffbe7cf48a001"
+    },
+    {
+      "path": "app/scripts/browser-extension/studio-gemini-original.js",
+      "bytes": 5756,
+      "sha256": "0a8d2fcaff14e2fd879548bf2899a3740c4aef759828051e067995a824a5c26a"
+    },
+    {
+      "path": "app/scripts/browser-extension/frame-studio-tab.js",
+      "bytes": 5523,
+      "sha256": "b3fde35641c67173a4c82295a4b648c279902b553168ec7b93db4f10b2f2d35e"
+    },
+    {
+      "path": "app/scripts/browser-extension/README.txt",
+      "bytes": 2183,
+      "sha256": "727cd184cd4d4422085a8d8bcb3b3723e8115d6f13bbf6f626d0998295a7ef41"
+    },
+    {
+      "path": "app/scripts/browser-extension-package.zip",
+      "bytes": 34811,
+      "sha256": "313f3e3b2c5acfe17093a205ca0268489d25ce26300823fb16ab08185d127ecc"
+    },
+    {
+      "path": "app/dist/web-demo/index.html",
+      "bytes": 1163258,
+      "sha256": "2d7b8418ce978dde9d701eb6c0f4aa81e206351388c5562ac1beac6937999e98"
+    },
+    {
+      "path": "app/dist/web-demo/studio.html",
+      "bytes": 1111557,
+      "sha256": "98b3d7229f5c322d1edecb38cbadf52184c476def59a51794c2273cee2f662bb"
+    },
+    {
+      "path": "app/dist/web-demo/workflow.html",
+      "bytes": 1305542,
+      "sha256": "834dccaabcd3bf2fd72b7aa6dccdc8b8e962d31091401ec0cd8a1787ed877314"
+    },
+    {
+      "path": "app/dist/web-demo/photos.html",
+      "bytes": 650069,
+      "sha256": "38827f07bf63cad3dc693011c0bbae0c1ecd795806d679bf09e5d1f0433bd25c"
+    },
+    {
+      "path": "app/dist/web-demo/native/index.html",
+      "bytes": 559441,
+      "sha256": "aac0da8cb702acdad317c83652112ab75edcc53c17340efe274472803b71f325"
+    },
+    {
+      "path": "app/dist/web-demo/icons/SceneForge.ico",
+      "bytes": 106001,
+      "sha256": "97729bee7bcd19813196b9409898ac119d95044a3551d83e80e0222d22dd20ea"
+    },
+    {
+      "path": "app/vendor/gflow_cli-0.98.0-py3-none-any.whl",
+      "bytes": 1734617,
+      "sha256": "f35eedf1e167e5cf5e2837ad2a7d3455f1bc1c205b22ea98a350f3dbaebb77d3"
+    },
+    {
+      "path": "SceneForge.exe",
+      "bytes": 137216,
+      "sha256": "512fc1dd8b07b7f317ae15923bfa79b422a75fc122758f66b0805f2376fa5f23"
+    },
+    {
+      "path": "app/scripts/prompts/universal_reference_image_edit_v5_2.md",
+      "bytes": 11188,
+      "sha256": "9d7a415e6e6fbf5d3b1a638565bf169ab142392ade5dc508f4f3d14863c8323f"
+    },
+    {
+      "path": "app/scripts/prompts/universal_reference_image_edit_v6_0.md",
+      "bytes": 20943,
+      "sha256": "290cdc86be3cec5d8f64803a0e0c381e10691feb6bdd57f9a3d7debe21f5fde2"
+    },
+    {
+      "path": "app/scripts/prompts/universal_reference_image_edit_v6_1.md",
+      "bytes": 28065,
+      "sha256": "9b5a1cd59364f381b6120ad269e2471cf4331aed12aaf2d6b9a6607f81b25acc"
+    },
+    {
+      "path": "app/scripts/prompt-backups/frame_universal_v60.js",
+      "bytes": 45648,
+      "sha256": "7c34d294b60a6dadbc3e6eaabd5aad4a230ade6742e58b23932f4971a89e357b"
+    },
+    {
+      "path": "app/scripts/prompt-backups/frame_universal_v52.js",
+      "bytes": 32496,
+      "sha256": "bf193291f01d56b1018f56aa77afe8e8d3b7b4e72e7c9a6dcd8ccb0c1e29f80c"
+    },
+    {
+      "path": "app/vendor/gemini-watermark-0.3.2/GeminiWatermarkTool.exe",
+      "bytes": 19449856,
+      "sha256": "269f0b364e1691eb19571b7961ce69ff1eb523ec4b5732802918d2b44d8d7129"
+    },
+    {
+      "path": "app/vendor/gemini-watermark-0.3.2/LICENSE.txt",
+      "bytes": 1074,
+      "sha256": "7eed14b3f07877c7394d64b79502e3a88326ac0aaceaf56d4367bcf22d5e6e3d"
+    },
+    {
+      "path": "app/vendor/gemini-watermark-0.3.2/source.json",
+      "bytes": 281,
+      "sha256": "e735ce8d71e747585ce115366dc661304a6b063e3beba9c7c08649bf5b3dd55b"
+    },
+    {
+      "path": "app/vendor/gemini-native-node.zip",
+      "bytes": 36235695,
+      "sha256": "1eafbf90427bdc2ca935f12346697eff725c4a2e3713d8a79aae2f2cda97cfe6"
+    },
+    {
+      "path": "app/vendor/gemini-native-node.json",
+      "bytes": 598,
+      "sha256": "3dea6f8264331b4ec4bf4b854aa9d475ff1e35e5856c302e8b7f1a93ab539fcc"
+    },
+    {
+      "path": "app/local_engine/motion_flow.py",
+      "bytes": 20378,
+      "sha256": "9dcfbcc57572946214444b43f63729a499ed73869a581409f31f327b611dd788"
+    },
+    {
+      "path": "app/local_engine/motion_edit_runtime.py",
+      "bytes": 4596,
+      "sha256": "75254d88d7d6d16c73d02401555951e150737762d2992457ee8d2c9bb0ea863d"
+    },
+    {
+      "path": "app/vendor/motion-edit/gflow_cli-0.108.0-py3-none-any.whl",
+      "bytes": 2147835,
+      "sha256": "59087e22c1a6e676a4053319e1d8624fc57a0ca5f983a2ee5c036bc8babee4dd"
+    },
+    {
+      "path": "app/vendor/motion-edit/LICENSE.txt",
+      "bytes": 1080,
+      "sha256": "4572ac5b54492aebada6f0791732645401a6b97996dca1e98c44ce2bcd11d93a"
+    },
+    {
+      "path": "app/vendor/motion-edit/source.json",
+      "bytes": 350,
+      "sha256": "0d915cd64cfc1605183327957d1b4084350968f0a2ebc90379abbaf18b028b0e"
+    },
+    {
+      "path": "app/local_engine/motion_upload_wait.py",
+      "bytes": 7086,
+      "sha256": "a58ad1b7c94b64dfd5773a966c29014a0b34b232be3c95f77f77c1c368fe297a"
+    },
+    {
+      "path": "app/local_engine/motion_agent.py",
+      "bytes": 20294,
+      "sha256": "ab76319faeca8fc219886d573532bccbed33e3b7119b9339771f8579860284b2"
+    }
+  ],
+  "generation_and_prompt_modules_unchanged": true,
+  "partial_motion_clips_supported": true,
+  "independent_voice_and_captions": true,
+  "pointer_trim_and_reorder_tested": true,
+  "track_and_clip_audio_levels_tested": true,
+  "shortage_blocks_export": true,
+  "real_720p_export_tested": true,
+  "legacy_merge_order_tested": true,
+  "windows_installer_tested": false,
+  "legacy_final_export_test_has_baseline_failure": true
+}
